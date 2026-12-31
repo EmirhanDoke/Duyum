@@ -115,7 +115,9 @@ Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil v
 Sol menüden **Ayarlar → Canlı transkripsiyon modu** bölümünü açın. Modu değiştirmek için önce devam eden oturumu durdurun. Seçiminiz bu Mac’te saklanır. Dosya transkripsiyonu bu ayardan etkilenmez.
 
 - **Standart** varsayılan moddur. Ses analizi ve metne çevirme sırayla çalışır. Konuşma sürerken yaklaşık 2,1 saniyede bir taslak istenir.
-- **Optimize** modunda seçili motor metin üretirken yeni sesin konuşma algılaması ve açıksa kişi ayrımı devam eder. Yaklaşık 1 saniyede bir taslak istenir. Yoğunlukta son taslak tutulur ve kesinleşecek bölümlere öncelik verilir. Daha sık model çalıştırmak güç tüketimini artırabilir.
+- **Optimize** modunda seçili motor metin üretirken yeni sesin konuşma algılaması ve açıksa kişi ayrımı devam eder. Konuşma sürerken yaklaşık 1 saniyede bir taslak istenir. 160 ms sessizlikten sonra yeni taslak isteği durur ve konuşma devam edince yeniden başlar. Yoğunlukta son taslak tutulur ve kesinleşecek bölümlere öncelik verilir. Daha sık model çalıştırmak güç tüketimini artırabilir.
+
+Optimize modda MLX Whisper, uzun konuşmaların taslağını güncellerken son 6 saniyeyi önceki taslakla örtüşen kelimelerden birleştirir. Güvenilir bir eşleşme bulamazsa mevcut taslak ekranda kalır ve sonraki güncellemede konuşma bölümünün tamamı yeniden işlenir. TinyASR taslaklarda yalnızca yeni sesi işler. İki motor da metni kesinleştirirken konuşma bölümünün tamamını kullanır.
 
 Bu süreler taslakların hazırlanma aralığıdır. İlk metnin ekranda görünmesi Mac’in yüküne, konuşmacı ayrımına ve modelin işlem süresine de bağlıdır. İki mod da seçtiğiniz tanıma motorunu ve aynı konuşma bitiş kurallarını kullanır.
 
@@ -247,6 +249,7 @@ export PYTHONPATH=.
 .venv/bin/python tests/check.py
 .venv/bin/python tests/test_asr.py
 .venv/bin/python tests/test_live_modes.py
+node --test tests/transcript.test.mjs
 .venv/bin/python tests/test_file_audio.py
 .venv/bin/python tests/test_speakers.py
 # Yalnızca kalıcı imzalama ile kurduysanız çalıştırın

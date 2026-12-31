@@ -5,6 +5,7 @@ import {useMediaQuery} from '@mantine/hooks'
 import {AudioLines,Radio,FileAudio,History,Monitor,Mic,Languages,ChevronDown,Copy,Download,FileText,FileType,FilePenLine,Play,Square,Settings2,Trash2,PanelLeft,Check,Plus,PanelLeftClose,Search,CircleHelp,Subtitles,ArrowLeft,FileUp,AlertCircle,FolderOpen,MemoryStick,Moon,Sun,Sunset} from 'lucide-react'
 import '@mantine/core/styles.css'
 import './style.css'
+import {mergeTranscript} from './transcript.js'
 import {Interface, translations, useText} from './i18n'
 
 const theme=createTheme({fontFamily:'Inter Variable, -apple-system, sans-serif',defaultRadius:'md',primaryColor:'iris',
@@ -84,6 +85,29 @@ function Waveform({level}) {
   </svg>
 }
 
+// Keep unchanged blocks out of React reconciliation during long meetings.
+const LineBlock = React.memo(function LineBlock({rows}) {
+  const t = useText()
+  return rows.map((row, i) => (
+    <article key={row.src + row.start + i} className={'line' + (row.draft ? ' draft' : '')}>
+      <div className="lineMeta">
+        {row.src !== 'Dosya' && <b data-source={row.src}>{t.source(row.src)}</b>}
+        <time>{time(row.start)}</time>
+        {row.draft && <span>{t.draft}</span>}
+      </div>
+      <p>{row.text}</p>
+    </article>
+  ))
+}, (a, b) => a.rows.length === b.rows.length && a.rows.every((row, i) => row === b.rows[i]))
+
+const TranscriptLines = React.memo(function TranscriptLines({rows}) {
+  const blocks = []
+  for (let i = 0; i < rows.length; i += 64) {
+    blocks.push(<LineBlock key={i} rows={rows.slice(i, i + 64)}/>)
+  }
+  return blocks
+})
+
 function Transcript({rows, busy, status, level, onCopy, onSave, children, file}) {
   const t = useText()
   const panel = useRef(null)
@@ -105,16 +129,7 @@ function Transcript({rows, busy, status, level, onCopy, onSave, children, file})
         onScroll={({currentTarget: el}) => {
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 55
         }}>
-        {rows.map((row, i) => (
-          <article key={row.src + row.start + i} className={'line' + (row.draft ? ' draft' : '')}>
-            <div className="lineMeta">
-              {row.src !== 'Dosya' && <b data-source={row.src}>{t.source(row.src)}</b>}
-              <time>{time(row.start)}</time>
-              {row.draft && <span>{t.draft}</span>}
-            </div>
-            <p>{row.text}</p>
-          </article>
-        ))}
+        <TranscriptLines rows={rows}/>
       </div>
     ) : (
       <div className="empty" role="status">
@@ -206,7 +221,7 @@ function App({mode, setMode, setLanguage}){
       try{
         const s=await api.state(current.current.rev)
         if(done)return
-        update({...current.current,...s})
+        update(mergeTranscript(current.current, s))
         if(!s.busy){await refresh(api);return}
       }catch(e){if(!done)setErr(t.connectionError)}
       if(!done)handle=setTimeout(tick,160)

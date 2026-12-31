@@ -100,6 +100,92 @@ class ModeTests(unittest.TestCase):
             self.assertAlmostEqual(emitted[0][2], expected, delta=512/16000)
             self.assertEqual([len(x[0]) for x in emitted if x[-1]], [3*16000//512*512])
 
+    @patch('engine.vad_model')
+    def test_silence_skips_draft_but_keeps_audio_and_resumes(self, vad):
+        for voiced, expect_first in [(27, False), (28, True)]:
+            # The first preview falls on frame 32, after 5 or 4 quiet frames.
+            probabilities = [1]*voiced + [0]*(32-voiced) + [1]*3 + [0]*19
+            vad.return_value.run.side_effect = [(np.array([p]), None) for p in probabilities]
+            events = []
+            track = engine.Track(lambda *args: events.append(args), True, True)
+            track.feed(bytes(32*512*4), 1.024)
+            self.assertEqual(bool(events), expect_first)
+            track.feed(bytes(22*512*4), 54*.032)
+            self.assertEqual([len(x[0])//512 for x in events], [32 if expect_first else 33, 54])
+            self.assertEqual([x[-1] for x in events], [False, True])
+
+    @patch('engine.vad_model')
+    def test_standard_mode_still_previews_in_silence(self, vad):
+        vad.return_value.run.side_effect = [(np.array([p]), None) for p in [1]*61+[0]*5]
+        send = Mock()
+        engine.Track(send, True).feed(bytes(66*512*4), 66*.032)
+        send.assert_called_once()
+
+    @patch('engine.decode')
+    def test_sliding_draft_is_per_source_and_never_used_for_final(self, decode):
+        previews = engine.WhisperPreviews()
+        pcm = np.arange(9*engine.RATE, dtype=np.float32)
+        def run(seconds, src='Sistem', final=False):
+            return previews.decode(pcm[:seconds*engine.RATE], 'model', 'tr', src, 0, final)
+        decode.side_effect = ['Bugün yeni bir proje...', 'Senin cümlen',
+                              'Yeni bir proje başlıyor.', 'Kesin metin']
+        run(5)
+        run(7, 'Sen')
+        self.assertEqual(len(decode.call_args.args[0]), 7*engine.RATE)
+        self.assertEqual(run(7), 'Bugün yeni bir proje başlıyor.')
+        np.testing.assert_array_equal(decode.call_args.args[0], pcm[engine.RATE:7*engine.RATE])
+        self.assertEqual(run(9, final=True), 'Kesin metin')
+        np.testing.assert_array_equal(decode.call_args.args[0], pcm)
+        self.assertEqual(list(previews.drafts), ['Sen'])
+
+    @patch('engine.decode')
+    def test_draft_recovery_after_ambiguous_or_missed_updates(self, decode):
+        previews = engine.WhisperPreviews()
+        decode.side_effect = ['bir iki bir iki', 'bir iki üç', 'yenilendi', 'gecikti', 'yeni']
+        def run(seconds, start=0):
+            return previews.decode(np.zeros(seconds*engine.RATE), 'model', 'tr', 'Sen', start, False)
+        self.assertEqual(run(6), 'bir iki bir iki')
+        self.assertEqual(run(7), '')
+        self.assertEqual(run(8), 'yenilendi')
+        self.assertEqual(run(12), 'gecikti')
+        self.assertEqual(run(13, start=20), 'yeni')
+        self.assertEqual([len(c.args[0])//engine.RATE for c in decode.call_args_list], [6,6,8,12,13])
+        self.assertEqual(engine._join_preview('我们今天', '今天见面'), '我们今天见面')
+
+    def test_transcript_deltas_preserve_late_arrivals_and_draft_removals(self):
+        api = self.api
+        rev = api.state()['rev']
+        system = dict(src='Sistem', start=3, end=4, text='Merhaba')
+        mic = dict(src='Sen', start=1, end=5, text='Selam')
+        api._publish(mic, False)
+        api._publish(system, True)
+        update = api.state(rev)
+        self.assertNotIn('rows', update)
+        self.assertEqual(update['inserts'], [(0, system)])
+        self.assertEqual(update['drafts'], [dict(mic, draft=True)])
+        api._publish(mic, True)
+        self.assertEqual(api.state(rev)['inserts'], [(0, system), (0, mic)])
+        self.assertEqual(api.state()['rows'], [mic, system])
+        api._publish(system, False)
+        rev = api.state()['rev']
+        api._publish(dict(system, text=''), True)
+        delta = api.state(rev)
+        self.assertEqual(delta['drafts'], [])
+        self.assertEqual(delta['inserts'], [])
+        unchanged = api.state(delta['rev'])
+        self.assertTrue({'rows','inserts','drafts'}.isdisjoint(unchanged))
+
+    def test_long_transcript_bounded_updates_and_full_recovery(self):
+        api = self.api
+        for n in range(5000):
+            api._publish(dict(src='Sen', start=n, end=n+1, text=str(n)), True)
+        self.assertEqual(len(api._inserts), 256)
+        self.assertEqual(len(api.state(0)['rows']), 5000)
+        self.assertEqual(len(api.state(5000-256)['inserts']), 256)
+        update = api.state(4999)
+        self.assertNotIn('rows', update)
+        self.assertEqual(update['inserts'], [(4999, api._rows[-1])])
+
     @patch('engine.load_engine')
     @patch('engine.vad_model')
     def test_stop_flushes_last_phrase(self, vad, load):

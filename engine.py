@@ -1,10 +1,12 @@
 """Local speech pipeline. Audio exists only in short in-memory buffers."""
 from collections import deque
 from contextlib import contextmanager
+from difflib import SequenceMatcher
 from pathlib import Path
 from functools import lru_cache
 import os
 import queue
+import re
 import struct
 import subprocess
 import sys
@@ -106,9 +108,61 @@ def decode(audio, location, lang):
     return ' '.join(s['text'].strip() for s in result['segments']
                     if s.get('compression_ratio', 0) < 2.7 and s.get('avg_logprob', 0) > -1.35).strip()
 
+# Match words across consecutive windows even when punctuation and casing change.
+# Split Han and kana separately because they need not have spaces between words.
+_WORD = re.compile(r'[\u3040-\u30ff\u3400-\u9fff]|[^\W_\u3040-\u30ff\u3400-\u9fff]+')
+
+
+def _join_preview(previous, tail):
+    """Keep the old prefix only if the overlapping audio has an unambiguous anchor."""
+    old = list(_WORD.finditer(previous))[-32:]
+    new = list(_WORD.finditer(tail))
+    def keys(words):
+        return [m.group().casefold().replace('i\u0307', 'i') for m in words]
+
+    left, right = keys(old), keys(new)
+    i, j, size = SequenceMatcher(None, left, right, autojunk=False).find_longest_match()
+    if size < 2:
+        return None
+    anchor = left[i:i+size]
+    for tokens in (left, right):
+        if sum(tokens[k:k+size] == anchor for k in range(len(tokens)-size+1)) != 1:
+            return None
+    # Join inside the match, away from the possibly truncated first/last words.
+    mid = size // 2
+    return previous[:old[i+mid].start()] + tail[new[j+mid].start():]
+
+
+class WhisperPreviews:
+    """Per-source draft context for one live session. Finals always use the full audio."""
+    WINDOW = 6 * RATE
+    OVERLAP = 3 * RATE
+
+    def __init__(self):
+        self.drafts = {}
+
+    def decode(self, audio, location, lang, src, start, final):
+        previous = self.drafts.pop(src, None)
+        if final:
+            return decode(audio, location, lang)
+        if (previous and previous[0] == start and len(audio) > self.WINDOW
+                and 0 < len(audio) - previous[1] <= self.WINDOW - self.OVERLAP):
+            tail = decode(audio[-self.WINDOW:], location, lang)
+            text = _join_preview(previous[2], tail)
+            if not text:
+                # Keep the last visible draft. Rebuild from the full buffer next time.
+                return ''
+        else:
+            text = decode(audio, location, lang)
+        if text:
+            self.drafts[src] = (start, len(audio), text)
+        return text
+
+
 class Track:
     """One recurrent Silero state per source. Replace previews until a pause commits text."""
     def __init__(self, send, live, optimized=False):
+        self.optimized = optimized
         self.preview_interval = 1.0 if optimized else 2.1
         self.send, self.live = send, live
         self.state = np.zeros((2, 1, 128), np.float32)
@@ -148,7 +202,8 @@ class Track:
             n = len(self.frames)
             if self.quiet >= (19 if self.live else 32) or (n > 350 and self.quiet >= 5) or n >= 715:
                 self.flush()
-            elif self.live and preview and self.voiced >= 7 and t-self.last >= self.preview_interval:
+            elif (self.live and preview and self.voiced >= 7 and t-self.last >= self.preview_interval
+                  and (not self.optimized or self.quiet < 5)):  # Suppress drafts after 160 ms of silence.
                 self.send(np.concatenate(self.frames), self.start, self.end, False)
                 self.last = t
 

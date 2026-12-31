@@ -68,6 +68,7 @@ jobs:
           stage=$(mktemp -d "$RUNNER_TEMP/duyum.XXXXXXXX")
           bash package.sh --stage-adhoc "$stage"
           app="$stage/Duyum.app"
+          node --test tests/transcript.test.mjs
           export PYTHONPATH=.
           for test in check test_asr test_live_modes test_speakers test_file_audio; do
             .venv/bin/python "tests/$test.py"

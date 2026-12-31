@@ -2,6 +2,8 @@ if __name__ == '__main__':
     from multiprocessing import freeze_support
     freeze_support()
 
+from bisect import bisect_right
+from collections import deque
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -107,6 +109,8 @@ class Bridge:
         self._warning = ''
         self._total = 0
         self._rev = 0
+        self._sync_rev = 0
+        self._inserts = deque(maxlen=256)
         self._thread = None
         self._capture = None
 
@@ -255,6 +259,8 @@ class Bridge:
             self._busy = True
             self._rows, self._draft, self._error = [], {}, ''
             self._rev += 1
+            self._inserts.clear()
+            self._sync_rev = self._rev
             self._level = self._began = self._elapsed = self._total = 0.
             optimized = kind == 'live' and self._live_mode() == 'optimized'
             self._thread = threading.Thread(target=self._run,
@@ -291,23 +297,19 @@ class Bridge:
 
     def _run(self, path, lang, mic, save, speakers, optimized):
         received = False
+        previews = audio.WhisperPreviews() if optimized and self._engine == 'whisper' else None
+
         def emit(src,x,a,b,final):
             if self._stop.is_set() and path:
                 return
             if self._engine == 'tinyasr':
                 text = model.decode(x, src, a, final)
+            elif previews is not None:
+                text = previews.decode(x, model, lang, src, a, final)
             else:
                 text = audio.decode(x, model, lang)
             row = dict(src=src,start=round(a,3),end=round(b,3),text=text)
-            with self._lock:
-                if final:
-                    self._draft.pop(src,None)
-                    if text:
-                        self._rows.append(row)
-                        self._rows.sort(key=lambda r:r['start'])
-                elif text:
-                    self._draft[src] = dict(row,draft=True)
-                self._rev += 1
+            self._publish(row, final)
 
         def process(emit):
             nonlocal received
@@ -386,7 +388,27 @@ class Bridge:
                 if self._began:
                     self._elapsed = time.monotonic()-self._began
                     self._began = 0
-            return self.state()
+            return self.state(self._rev)
+
+    def _publish(self, row, final):
+        with self._lock:
+            src = row['src']
+            if not final:
+                if not row['text']:
+                    return
+                self._draft[src] = dict(row, draft=True)
+            else:
+                removed = self._draft.pop(src, None)
+                if row['text']:
+                    # An earlier microphone turn may finish after a system turn.
+                    index = bisect_right(self._rows, row['start'], key=lambda r: r['start'])
+                    self._rows.insert(index, row)
+                    if len(self._inserts) == self._inserts.maxlen:
+                        self._sync_rev = self._inserts[0][0]
+                    self._inserts.append((self._rev + 1, index, row))
+                elif removed is None:
+                    return
+            self._rev += 1
 
     def _messages(self):
         warning = self._text(self._warning)
@@ -400,7 +422,17 @@ class Bridge:
             result = dict(busy=self._busy,status=self._status,**self._messages(),total=self._total,rev=self._rev,
                           seconds=now-self._began if self._began else self._elapsed,
                           level=self._level if now-self._tick < .25 else 0)
-            if rev != self._rev:
+            if self._sync_rev <= rev < self._rev:
+                # Positions refer to finalized rows only, in insertion order.
+                changes = []
+                for version, index, row in reversed(self._inserts):
+                    if version <= rev:
+                        break
+                    changes.append((index, row))
+                result['inserts'] = changes[::-1]
+                result['drafts'] = list(self._draft.values())
+            elif rev != self._rev:
+                # First read, a new session or a client behind the bounded log.
                 result['rows'] = sorted([*self._rows,*self._draft.values()],key=lambda r:r['start'])
             return result
 
