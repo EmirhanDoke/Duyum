@@ -117,26 +117,11 @@ if [[ $mode == persistent ]]; then
     exec bash package.sh
 fi
 
-# package.sh daima Anahtar Zinciri'nden kimlik ister. Standart akışta
-# aynı kaynakları derle, PyInstaller paketini geçici olarak imzala.
 echo 'Standart kurulum hazırlanıyor…'
-mkdir -p work/Duyum.iconset
-W="$(cd work && pwd -P)"
-export PYINSTALLER_CONFIG_DIR="$W/pyi-cache"
-swift -module-cache-path "$W/SwiftModules" Icon.swift "$W/Duyum.iconset"
-iconutil -c icns "$W/Duyum.iconset" -o "$W/Duyum.icns"
-(cd ui && npm run build)
-bash compile.sh
-
 stage=$(mktemp -d /private/tmp/duyum-install.XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
-.venv/bin/python -m PyInstaller --distpath "$stage" --workpath "$W/freeze" --noconfirm Duyum.spec
+bash package.sh --stage-adhoc "$stage"
 bundle="$stage/Duyum.app"
-for helper in DuyumCapture DuyumSpeakers; do
-    /usr/bin/codesign --force --sign - --timestamp=none "$bundle/Contents/Frameworks/$helper"
-done
-/usr/bin/codesign --force --sign - --timestamp=none "$bundle"
-/usr/bin/codesign --verify --strict --deep -R='identifier "local.duyum.transcript"' "$bundle"
 check_target
 # Mevcut sürümü yalnızca doğrulamadan sonra tek işlemde değiştir.
 .venv/bin/python - "$bundle" "$app" <<'PY'

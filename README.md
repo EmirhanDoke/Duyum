@@ -18,6 +18,10 @@ Duyum için Apple Silicon işlemcili bir Mac ve macOS 15 veya üzeri gerekir.
 
 ### .pkg ile kurulum
 
+[GitHub Releases](https://github.com/EmirhanDoke/Duyum/releases) sayfasında istediğiniz sürümün **Assets** bölümünden `Duyum-<sürüm>.pkg` dosyasını indirin. GitHub Actions ile üretilen uygulama ad-hoc imzalıdır. Kurulum paketi imzasızdır ve Apple noter onayı yoktur. macOS açarken uyarı gösterebilir.
+
+İndirmeyi doğrulamak isterseniz aynı sürümün `.pkg.sha256` dosyasını da aynı klasöre indirin. Terminal’de o klasörde sürüm numarasını uyarlayarak `shasum -a 256 -c Duyum-1.5.2.pkg.sha256` çalıştırın. Sonuç `OK` olmalıdır.
+
 `Duyum-<sürüm>.pkg` dosyasına çift tıklayın ve macOS Yükleyici’deki adımları izleyin. Duyum, Uygulamalar klasörüne kurulur. Bu yöntemde `install.sh` çalıştırmanız gerekmez.
 
 Canlı toplantılar ve dosya transkripsiyonu için ek bir ses aracı kurmanız gerekmez. Duyum, macOS’un yerleşik ses araçlarını kullanır.
@@ -32,7 +36,7 @@ Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dos
 bash install.sh
 ```
 
-Kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyayı ayrıca üretmek için `bash build-pkg.sh` çalıştırın.
+Kaynak koddan yerel kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyayı ayrıca üretmek için `bash build-pkg.sh` çalıştırın.
 
 ### Kaynak koddan kurulum seçenekleri
 
@@ -143,6 +147,28 @@ Betik sırasıyla şu işlemleri yapar.
 6. Doğrulanan paketi tek işlemde Uygulamalar klasörüne yükler. Proje klasöründe ikinci bir `.app` kopyası bırakmaz.
 
 Derleme veya imza doğrulaması başarısız olursa kurulu sürüm korunur. Güncelleme, `~/Library/Application Support/Duyum/` klasöründeki **transkripsiyon geçmişine** dokunmaz ve macOS izinlerini sıfırlamaz.
+
+### GitHub Actions ile sürüm yayımlama
+
+[Release iş akışı](.github/workflows/release.yml), GitHub’a yeni bir `vX.Y.Z` etiketi gönderildiğinde çalışır. Örneğin `v1.5.2` etiketi uygulama sürümünü `1.5.2` olarak ayarlar. `Duyum.spec` içinde elle sürüm değiştirmeniz gerekmez. Her bölüm başında gereksiz sıfır olmayan bir tam sayı olmalıdır. Normal dal gönderimleri ve `v1.5.2-beta.1` gibi ön sürüm etiketleri yayın başlatmaz.
+
+1. Depoda GitHub Actions’ın etkin olduğundan ve iş akışlarının sürüm yayımlamasına izin verildiğinden emin olun. Etiketleyeceğiniz commit’in iş akışı dosyasını içerdiğini kontrol edin.
+2. Yayımlamak istediğiniz commit’i `main` dalına gönderin. Aşağıdaki örnekte `v1.5.2` yerine yeni ve kullanılmamış bir etiket seçin.
+
+   ```bash
+   git switch main
+   git push origin main
+   git tag -a v1.5.2 -m "Duyum v1.5.2"
+   git push origin refs/tags/v1.5.2
+   ```
+
+3. GitHub’da **Actions → Duyum Release** bölümünden ilerlemeyi izleyin. İşlem başarılı olunca **Releases** altında otomatik sürüm notları, `Duyum-1.5.2.pkg` ve `Duyum-1.5.2.pkg.sha256` yayımlanır.
+
+Derleme işi GitHub’ın Apple Silicon macOS ortamında Python 3.12, Node.js 24 ve Swift kullanır. Kilitli bağımlılıkları ve Sortformer modelini indirir. Standart kurulumla aynı ad-hoc imzalama yolunu kullanarak geçici dizinde bir uygulama oluşturur. Otomatik testlerden sonra paketi açarak sürüm numaralarını, uygulama imzasını, model dosyasını ve lisans bildirimlerini kontrol eder. Dahili derleme numarası, son manuel değer olan 9’a iş akışının çalıştırma numarası eklenerek belirlenir.
+
+Yalnızca yayın işi depoya yazma izni alır. Bu iş SHA-256 değerini ve etiketin hâlâ derlenen commit’i gösterdiğini doğrular. GitHub’ın sağladığı `GITHUB_TOKEN` kullanılır. Kişisel erişim belirteci veya Mac’inizdeki imzalama anahtarı gerekmez. Derleme ya da testler başarısız olursa sürüm yayımlanmaz. Aynı commit için geçici bir hata oluştuysa **Actions** üzerinden çalıştırmayı tekrarlayın. Kod değişikliği gerekiyorsa yeni bir etiket kullanın.
+
+Yerel `bash package.sh` komutu mevcut kalıcı imzayla Uygulamalar klasörünü güncellemeye devam eder. GitHub Actions, yerel uygulamanızı ve Anahtar Zinciri’nizi değiştirmez.
 
 ### Ayrı bir .pkg kurulum dosyası oluşturma
 

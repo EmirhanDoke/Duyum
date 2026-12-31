@@ -1,0 +1,126 @@
+name: Duyum Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duyum-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.created && !github.event.deleted
+    runs-on: macos-26
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - name: Sürüm etiketini doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! $GITHUB_REF_NAME =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Geçerli bir sürüm etiketi gerekli (ör. v1.5.2)." >&2
+            exit 1
+          fi
+          # The last manually numbered build was 9.
+          echo "DUYUM_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "DUYUM_BUILD_NUMBER=$((9 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Derleme ortamını denetle
+        id: source
+        run: |
+          test "$(uname -m)" = arm64
+          swift --version
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.33'
+          enable-cache: false
+
+      - name: Bağımlılıkları kur
+        run: |
+          uv venv --managed-python --python 3.12 .venv
+          uv pip install --python .venv/bin/python -r requirements.lock
+          npm ci --prefix ui --no-audit --no-fund
+
+      - name: Uygulamayı derle, test et ve paketle
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d "$RUNNER_TEMP/duyum.XXXXXXXX")
+          bash package.sh --stage-adhoc "$stage"
+          app="$stage/Duyum.app"
+          export PYTHONPATH=.
+          for test in check test_live_modes test_speakers test_file_audio; do
+            .venv/bin/python "tests/$test.py"
+          done
+          bash build-pkg.sh "$app"
+          cd work/dist
+          pkg="Duyum-$DUYUM_VERSION.pkg"
+          pkgutil --expand-full "$pkg" "$stage/expanded"
+          installed="$stage/expanded/Duyum.pkg/Payload/Duyum.app"
+          codesign --verify --strict --deep "$installed"
+          info="$installed/Contents/Info.plist"
+          test "$(plutil -extract CFBundleShortVersionString raw "$info")" = "$DUYUM_VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$info")" = "$DUYUM_BUILD_NUMBER"
+          test -s "$installed/Contents/Resources/THIRD_PARTY_NOTICES.md"
+          test -s "$installed/Contents/Resources/licenses/Notice.txt"
+          test -s "$installed/Contents/Resources/models/Sortformer_v2.1.mlmodelc/model1/weights/1-weight.bin"
+          shasum -a 256 "$pkg" > "$pkg.sha256"
+
+      - name: Doğrulanmış paketi yayın işine aktar
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: duyum-${{ github.run_attempt }}
+          path: |
+            work/dist/Duyum-${{ env.DUYUM_VERSION }}.pkg
+            work/dist/Duyum-${{ env.DUYUM_VERSION }}.pkg.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+
+      - name: GitHub Release oluştur
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILT_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          pkg="Duyum-${GITHUB_REF_NAME#v}.pkg"
+          sha256sum --check "$pkg.sha256"
+          # Do not publish an old build if the tag was moved or deleted.
+          test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$BUILT_COMMIT"
+          gh release create "$GITHUB_REF_NAME" "$pkg" "$pkg.sha256" \
+            --verify-tag --title "Duyum $GITHUB_REF_NAME" --generate-notes \
+            --notes "Apple Silicon ve macOS 15 veya üzeri gerekir. Uygulama ad-hoc imzalıdır. Kurulum paketi imzasızdır ve Apple noter onayı yoktur. Whisper modeli ilk kullanımda indirilir."
