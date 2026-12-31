@@ -1,6 +1,6 @@
 # Duyum
 
-Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çevirir. Arayüzü Türkçe veya İngilizce kullanabilirsiniz. MLX Whisper konuşmayı metne dönüştürür. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
+Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çevirir. Arayüzü Türkçe veya İngilizce kullanabilirsiniz. Konuşmayı metne çevirmek için MLX Whisper veya TinyASR seçebilirsiniz. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
 
 ## Ekran görüntüleri
 
@@ -22,7 +22,8 @@ Duyum’un kaynak kodu ve arayüzü [MIT lisansı](LICENSE) ile yayımlanır. Mo
 | --- | --- |
 | Silero VAD 6.0 | `vad.onnx` olarak depoda ve uygulamada bulunur. [Silero Team’in MIT bildirimi](licenses/Silero-VAD.txt) dosyayla birlikte dağıtılır. |
 | Sortformer v2.1 | Derlemede indirilir ve uygulamaya eklenir. Fluid Inference’ın Core ML dönüşümü [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ile yayımlanmıştır. [NVIDIA lisansı](licenses/NVIDIA-Open-Model-License.txt) ve [atıf bildirimi](licenses/Notice.txt) pakete dahildir. |
-| Whisper Large v3 Turbo | İlk kullanımda Hugging Face üzerinden indirilir ve Mac’te önbelleğe alınır. |
+| MLX Whisper Large v3 Turbo | Ayarlar’dan veya ilk kullanımda indirilen çok dilli model (yaklaşık 1,61 GB). |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) | Seçili konuşma dilinin paketi ve yardımcı Silero VAD dosyası indirilir. İlk Türkçe indirmesi yaklaşık 33,3 MB’tır. |
 
 ## Kurulum
 
@@ -40,7 +41,7 @@ Canlı toplantılar ve dosya transkripsiyonu için ek bir ses aracı kurmanız g
 
 ### Kaynak koddan kurulum
 
-İlk derleme için internet bağlantısı ve Swift 6.2 veya üzeri gerekir. Xcode Command Line Tools yüklü değilse Terminal’de `xcode-select --install` çalıştırıp kurulumun tamamlanmasını bekleyin.
+İlk derleme için internet bağlantısı, güncel kararlı Rust (Cargo dahil) ve Swift 6.2 veya üzeri gerekir. Hazır .pkg kullanıcılarının Rust kurması gerekmez. Xcode Command Line Tools yüklü değilse Terminal’de `xcode-select --install` çalıştırıp kurulumun tamamlanmasını bekleyin.
 
 Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dosyasının bulunduğu klasöre geçin. Duyum açıksa **⌘Q** ile kapatın ve kendi hesabınızla, `sudo` kullanmadan çalıştırın.
 
@@ -59,7 +60,7 @@ Kaynak koddan yerel kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyay
 
 **Enter** tuşu standart kurulumu seçer. İptal etmek için **0** girin. Menüyü atlamak için `bash install.sh --standard` veya `bash install.sh --persistent` kullanabilirsiniz. `bash install.sh --help` seçenekleri kurulum yapmadan gösterir.
 
-Betik `uv`, Node.js ve npm kurulumlarını kontrol eder. Eksik araçlar varsa ve Homebrew kuruluysa bunları yüklemek için onay ister. Homebrew kullanmıyorsanız eksik araçları kurup betiği yeniden çalıştırın. Node.js 24 önerilir.
+Betik `uv`, Rust, Node.js ve npm kurulumlarını kontrol eder. Eksik araçlar varsa ve Homebrew kuruluysa bunları yüklemek için onay ister. Homebrew kullanmıyorsanız eksik araçları kurup betiği yeniden çalıştırın. Node.js 24 önerilir.
 
 Her iki seçenek de proje içinde Python 3.12 için bir `.venv` ortamı hazırlar, bağımlılıkları kurar ve uygulamayı derleyip imzasını doğrular. Hesabınızın **`/Applications`** klasörüne yazma yetkisi olmalıdır. Kurulum tamamlandığında Uygulamalar klasöründeki **Duyum.app** dosyasını açın.
 
@@ -87,8 +88,19 @@ Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil v
 
 - **Arayüz dili** varsayılan olarak Türkçedir. İngilizceye geçmek için **Ayarlar → Arayüz dili → English**, Türkçeye dönmek için **Settings → Interface language → Türkçe** seçin. Seçim hemen uygulanır ve sonraki açılışta korunur. Konuşma dili ve transkript metni değişmez. Kopyalanan veya dışa aktarılan metindeki konuşmacı etiketleri arayüz dilini izler.
 - **Tema** seçmek için sol alttaki simgeyi veya **Ayarlar → Görünüm** bölümünü kullanın. Açık, Hafif karanlık ve Karanlık seçeneklerinden son seçiminiz bir sonraki açılışta korunur.
-- **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz. MLX’in yeniden kullanmak üzere tuttuğu boş bellek için 512 MiB önbellek sınırı uygulanır. Toplam kullanım modelin ağırlıklarını ve işlem sırasında gereken belleği de içerir. Oturum bitince boş önbellek temizlenir. Whisper modeli sonraki oturum için bellekte kalır.
+- **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz. MLX’in yeniden kullanmak üzere tuttuğu boş bellek için 512 MiB önbellek sınırı uygulanır. Toplam kullanım modelin ağırlıklarını ve işlem sırasında gereken belleği de içerir. Oturum bitince boş önbellek temizlenir. Whisper modeli sonraki oturum için bellekte kalır. TinyASR’a geçildiğinde Whisper ağırlıkları serbest bırakılır. TinyASR oturum sonunda modelini bellekten çıkarır.
 - **Geçmiş → Klasörü aç** düğmesi, transkriptlerin kaydedildiği `~/Library/Application Support/Duyum/` klasörünü Finder’da açar.
+
+## Konuşma tanıma motoru
+
+**Ayarlar → Konuşma tanıma motoru** bölümünde **MLX Whisper** veya **TinyASR** seçin. Seçiminiz bu Mac’te saklanır ve hem canlı toplantılarda hem ses dosyalarında kullanılır. Motoru değiştirmeden önce devam eden oturumun veya indirmenin bitmesini bekleyin.
+
+- **MLX Whisper** varsayılan motordur. Large v3 Turbo tüm desteklenen dilleri tek modelde içerir. Konuşma dilini otomatik algılayabilir.
+- **TinyASR** daha düşük bellek tüketimi için dil paketleri kullanır. Konuşma dilini seçin. Otomatik algılamadan TinyASR’a geçerseniz başlangıç dili Türkçe olur. Aynı dil paketini paylaşan diller için tekrar indirme yapılmaz.
+
+İki motorun tanıma ağırlıkları kuruluma dahil edilmez. Seçilen model eksikse Ayarlar’da gereken indirme boyutu ve **İndir** düğmesi görünür. **Başlat** veya **Metne çevir** ile de otomatik indirme yapılır. İlk indirme tamamlanana kadar canlı ses alınmaz. Toplantı öncesinde modeli indirirseniz çevrimdışı başlayabilirsiniz.
+
+[Türkçe karşılaştırmasında](docs/turkce-model-karsilastirmasi.md) 5 dakika 33 saniyelik aynı dosyayı TinyASR 3,00 saniyede, Whisper 13,33 saniyede çevirdi. Bu örnekte Whisper daha az kelime hatası yaptı.
 
 ## Toplantı
 
@@ -103,9 +115,9 @@ Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil v
 Sol menüden **Ayarlar → Canlı transkripsiyon modu** bölümünü açın. Modu değiştirmek için önce devam eden oturumu durdurun. Seçiminiz bu Mac’te saklanır. Dosya transkripsiyonu bu ayardan etkilenmez.
 
 - **Standart** varsayılan moddur. Ses analizi ve metne çevirme sırayla çalışır. Konuşma sürerken yaklaşık 2,1 saniyede bir taslak istenir.
-- **Optimize** modunda Whisper metin üretirken yeni sesin konuşma algılaması ve açıksa kişi ayrımı devam eder. Yaklaşık 1 saniyede bir taslak istenir. Yoğunlukta son taslak tutulur ve kesinleşecek bölümlere öncelik verilir. Daha sık model çalıştırmak güç tüketimini artırabilir.
+- **Optimize** modunda seçili motor metin üretirken yeni sesin konuşma algılaması ve açıksa kişi ayrımı devam eder. Yaklaşık 1 saniyede bir taslak istenir. Yoğunlukta son taslak tutulur ve kesinleşecek bölümlere öncelik verilir. Daha sık model çalıştırmak güç tüketimini artırabilir.
 
-Bu süreler taslakların hazırlanma aralığıdır. İlk metnin ekranda görünmesi Mac’in yüküne, konuşmacı ayrımına ve modelin işlem süresine de bağlıdır. İki mod aynı Whisper modelini ve konuşma bitiş kurallarını kullanır.
+Bu süreler taslakların hazırlanma aralığıdır. İlk metnin ekranda görünmesi Mac’in yüküne, konuşmacı ayrımına ve modelin işlem süresine de bağlıdır. İki mod da seçtiğiniz tanıma motorunu ve aynı konuşma bitiş kurallarını kullanır.
 
 ### Kişileri ayır
 
@@ -136,11 +148,11 @@ PDF ve RTF belgelerinde metin 11 puntodur. Konuşmalar arasında boşluk bırak�
 
 Ses ve görüntü kaydı oluşturulmaz. Ses kısa süreli olarak bellekte işlenir. Tamamlanan transkriptler varsayılan olarak `~/Library/Application Support/Duyum/` altında düz metin içeren JSON dosyalarında tutulur. **Geçmiş** ekranında kaydı açıp **Sil** ile kaldırabilirsiniz. **Ayarlar** üzerinden otomatik kaydı o oturum için kapatabilirsiniz. Bu durumda yeni iş başlatmadan veya ekranı değiştirmeden önce sonucu dışa aktarın.
 
-Uygulama MLX Whisper Large v3 Turbo modelini Hugging Face önbelleğinden okur. Model önbellekte yoksa Duyum ilk kullanımda indirir. Transkripsiyon için ses herhangi bir sunucuya gönderilmez.
+Duyum, seçilen modelin dosyalarını Hugging Face önbelleğinden okur. Varsayılan konum `~/.cache/huggingface/hub/` dizinidir. Transkripsiyon için ses herhangi bir sunucuya gönderilmez.
 
 ## Geliştirme
 
-Uygulamayı kaynak koddan çalıştırmak için proje kökünde aşağıdaki komutları kullanın. Derleme dosyaları `work` klasöründe tutulur. Paket Python’u, React arayüzünü ve Sortformer modelini içerir. Whisper modeli önbellekte yoksa ilk kullanımda indirilir.
+Uygulamayı kaynak koddan çalıştırmak için proje kökünde aşağıdaki komutları kullanın. Derleme dosyaları `work` klasöründe tutulur. Paket Python’u, React arayüzünü ve Sortformer modelini içerir. TinyASR çalışma zamanı Rust ile derlenir. Konuşma tanıma modelleri ilk kullanımda veya Ayarlar’dan indirilir.
 
 ```bash
 mkdir -p work
@@ -151,7 +163,7 @@ bash compile.sh
 .venv/bin/python app.py
 ```
 
-İlk derlemede SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. `prepare_model.py`, Sortformer modelinin sabitlenmiş sürümünü `work/models` dizinine indirir. Bunlar Git geçmişinde yer almaz.
+İlk derlemede `build-tinyasr.sh` TinyASR’ın sabitlenmiş kaynak kodunu dil paketlerini almadan indirip derler. SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. `prepare_model.py`, Sortformer modelinin sabitlenmiş sürümünü `work/models` dizinine indirir. Bunlar Git geçmişinde yer almaz.
 
 ### Kalıcı imzayla yeniden derleme
 
@@ -167,7 +179,7 @@ Betik sırasıyla şu işlemleri yapar.
 
 1. Uygulama simgesini oluşturur.
 2. React, Mantine ve Tailwind CSS arayüzünü derler.
-3. `bash compile.sh` ile ses yakalama ve konuşmacı ayrıştırma için Swift yardımcılarını derler. Sortformer modeli eksikse indirir.
+3. `bash compile.sh` ile TinyASR kütüphanesi, ses yakalama ve konuşmacı ayrıştırma için Swift yardımcılarını derler. Sortformer modeli eksikse indirir.
 4. PyInstaller ile Python kodunu, bağımlılıkları, arayüzü ve Sortformer modelini geçici bir klasörde paketler.
 5. Duyum’u ve iki Swift yardımcısını aynı yerel sertifikayla imzalar ve imzaları doğrular.
 6. Doğrulanan paketi tek işlemde Uygulamalar klasörüne yükler. Proje klasöründe ikinci bir `.app` kopyası bırakmaz.
@@ -218,9 +230,10 @@ Canlı kullanımda Uygulamalar klasöründeki Duyum’u açın. Ekran ve sistem 
 
 - `Capture.swift` ScreenCaptureKit ile sistem sesi ve isteğe bağlı mikrofonu alır. Görüntü çıkışı eklenmez. Canlı ses ve dosyalar için ortak `AVAudioConverter` kodu sesi 16 kHz mono Float32 PCM’e dönüştürür.
 - `FileAudio.swift` ses dosyalarını `AVAudioFile`, videoların ilk ses parçasını `AVAssetReader` ile okur. Süreyi ve ardından dönüştürülen ses parçalarını bellekte Python’a aktarır.
-- `speakers.py` sistem sesini kısa parçalar halinde Swift yardımcısına aktarır ve konuşmacı değişimlerini Whisper’a iletir. Mikrofon bu modelden geçmez.
+- `speakers.py` sistem sesini kısa parçalar halinde Swift yardımcısına aktarır ve konuşmacı değişimlerini seçilen motora iletir. Mikrofon bu modelden geçmez.
 - `Speakers/` [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/v0.18.8) ve [Sortformer v2.1](https://huggingface.co/FluidInference/diar-streaming-sortformer-coreml) kullanır. Core ML için CPU ve Neural Engine seçilmiştir. Ana programla iletişim bellek içi borulardan yapılır.
-- `engine.py` Silero VAD ve MLX Whisper ile ses parçalarını işler.
+- `engine.py` konuşma algılamayı ve seçilen motorun yüklenmesini yönetir.
+- `tiny_asr.py` dil paketlerinin bütünlüğünü denetler. Canlı taslaklarda konuşmacı başına ayrı akış tutar ve duraklamada konuşma parçasının tamamını yeniden işler.
 - `app.py` PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir.
 - `ui/src` React, Mantine UI ve Tailwind CSS arayüzünü içerir.
 - `vad.onnx` WhisperLiveKit ile sağlanan Silero VAD 16 kHz modelidir. [Silero VAD](https://github.com/snakers4/silero-vad) · [MLX Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) · [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo)
@@ -232,6 +245,7 @@ Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Sa
 ```bash
 export PYTHONPATH=.
 .venv/bin/python tests/check.py
+.venv/bin/python tests/test_asr.py
 .venv/bin/python tests/test_live_modes.py
 .venv/bin/python tests/test_file_audio.py
 .venv/bin/python tests/test_speakers.py

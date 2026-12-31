@@ -1,6 +1,8 @@
 import threading
 import unittest
 from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
 
 import numpy as np
 
@@ -77,7 +79,9 @@ class SpeakerTests(unittest.TestCase):
 
     def test_opt_out(self):
         with patch.object(app.audio,'load_engine'), patch.object(app.audio,'live_audio',return_value=iter_empty()), patch.object(app,'LiveSpeakers') as sp:
-            api=app.Bridge()
+            folder = TemporaryDirectory()
+            self.addCleanup(folder.cleanup)
+            api = app.Bridge(Path(folder.name))
             api.start('live','tr',False,False,False)
             api._thread.join(3)
             self.assertEqual(api.state()['status'],'done')

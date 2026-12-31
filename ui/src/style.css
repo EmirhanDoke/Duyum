@@ -131,6 +131,11 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
 .mantine-Modal-title { font-weight:650; font-size:18px }
 .settings { display:flex; flex-direction:column; gap:13px; font-size:14px }
 .settings p { font-size:13px; line-height:1.65 }
+.modelPanel { display:flex; gap:8px; align-items:center; justify-content:space-between; background:var(--canvas); border:1px solid var(--line); border-radius:12px; padding:12px 14px }
+.modelPanel b { font-weight:580; font-size:13px }
+.modelPanel small { display:block; margin-top:3px; font-size:12px }
+.modelPanel > svg { color:var(--me) }
+.modelPanel button { flex-shrink:0 }
 .settings hr { width:100%; border:0; border-top:1px solid var(--line) }
 
 @media(max-width:1120px) {

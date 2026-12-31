@@ -34,7 +34,7 @@ for line in (src/'requirements.lock').read_text().splitlines():
             notices.append((str(file.locate()), str(target)))
 
 a = Analysis([str(src/'app.py')],pathex=[str(src)],
-    binaries=[(str(work/name),'.') for name in ('DuyumCapture','DuyumSpeakers')] + collect_dynamic_libs('mlx'),
+    binaries=[(str(work/name),'.') for name in ('DuyumCapture','DuyumSpeakers','libtinyasr.dylib')] + collect_dynamic_libs('mlx'),
     datas=notices + [(str(work/'models/Sortformer_v2.1.mlmodelc'),'models/Sortformer_v2.1.mlmodelc'),
            (str(src/'ui/dist/index.html'),'ui/dist'),(str(src/'vad.onnx'),'.')]
           + collect_data_files('mlx_whisper',subdir='assets')

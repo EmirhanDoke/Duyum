@@ -22,7 +22,7 @@ Duyum · Kurulum ve güncelleme
   0) İptal
 
 Her iki seçenek de /Applications/Duyum.app konumuna kurar.
-İlk derleme için internet bağlantısı ve Swift 6.2+ gerekir.
+İlk derleme için internet bağlantısı, Rust ve Swift 6.2+ gerekir.
 Güncellemek için Duyum'u kapatıp aynı seçeneği tekrar kullanın.
 EOF
 }
@@ -84,6 +84,7 @@ swift_version=$(swift --version 2>&1) || fail 'Swift çalıştırılamadı.'
 
 missing=()
 command -v uv >/dev/null || missing+=(uv)
+if ! command -v cargo >/dev/null && [[ ! -x work/cargo/bin/cargo ]]; then missing+=(rust); fi
 if ! command -v node >/dev/null || ! command -v npm >/dev/null; then missing+=(node); fi
 if (( ${#missing[@]} )); then
     command -v brew >/dev/null || fail "Önce şu araçları kurun: ${missing[*]}. Homebrew ile: brew install ${missing[*]}"

@@ -16,14 +16,17 @@ Duyum, NVIDIA’nın [diar_streaming_sortformer_4spk-v2.1](https://huggingface.c
 
 Özgün NVIDIA modeli için [NVIDIA Open Model License Agreement](licenses/NVIDIA-Open-Model-License.txt) ve [atıf bildirimi](licenses/Notice.txt) birlikte sunulur. [NVIDIA’nın yayımladığı sözleşme](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) 24 Ekim 2025 tarihli metnin kaynağıdır.
 
-## İlk kullanımda indirilen model
+## İsteğe bağlı veya ilk kullanımda indirilen modeller
 
 [MLX Community Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo), [OpenAI Whisper](https://github.com/openai/whisper) modelinin MLX için dönüştürülmüş sürümüdür. Duyum, model ağırlıklarını Mac’teki Hugging Face önbelleğinde bulamazsa ilk kullanımda indirir. Ağırlıklar Git deposuna veya kurulum paketine dahil edilmez.
+
+[TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) çalışma zamanı kaynak koddan derlenir. [Telegram Messenger TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) dil paketleri [Apache 2.0](licenses/TinyASR.txt) ile sunulur. Seçilen dil paketiyle birlikte TinyASR'ın kullandığı ayrı Silero VAD dosyası da indirilir. [Silero Team MIT bildirimi](licenses/Silero-VAD.txt) uygulama paketinde yer alır.
 
 ## Uygulama bileşenleri
 
 | Bileşen | Kullanım | Lisans veya bildirim |
 | --- | --- | --- |
+| [TinyASR](https://github.com/dkaraush/tinyasr) | Yerel transkripsiyon | [Apache 2.0](licenses/TinyASR.txt) |
 | [FluidAudio 0.18.8](https://github.com/FluidInference/FluidAudio/tree/v0.18.8) | Konuşmacı ayrımı | [Apache 2.0](licenses/FluidAudio.txt) |
 | [MLX](https://github.com/ml-explore/mlx) ve [MLX Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) | Yerel transkripsiyon | [MLX Examples MIT lisansı](licenses/MLX-Examples.txt), [OpenAI Whisper MIT lisansı](licenses/OpenAI-Whisper.txt) |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Konuşma algılama | MIT ve bileşen bildirimleri |

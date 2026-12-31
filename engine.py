@@ -10,11 +10,13 @@ import subprocess
 import sys
 import threading
 import numpy as np
+import tiny_asr
 
 ROOT = Path(__file__).resolve().parent
 CAPTURE = ROOT / 'DuyumCapture' if getattr(sys, 'frozen', False) else ROOT / 'work/DuyumCapture'
 os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
 MODEL = 'mlx-community/whisper-large-v3-turbo'
+WHISPER_BYTES = 1_613_977_612
 RATE = 16000
 FRAME = 512
 # Only unused MLX buffers. Leave model weights and working memory unrestricted.
@@ -35,20 +37,60 @@ def vad_model():
     cfg.intra_op_num_threads = cfg.inter_op_num_threads = 1
     return ort.InferenceSession(str(ROOT/'vad.onnx'), cfg, providers=['CPUExecutionProvider'])
 
+def model_info(engine, lang):
+    if engine == 'tinyasr':
+        missing = sum(tiny_asr.FILES[name][0] for name in tiny_asr.files(lang)
+                      if not tiny_asr.cached(name))
+        return dict(ready=not missing, size=missing, name=tiny_asr.PACKS[lang].upper())
+    return dict(ready=bool(model_dir()), size=WHISPER_BYTES, name='Large v3 Turbo')
+
+
+def download_model(engine, lang):
+    try:
+        if engine == 'tinyasr':
+            tiny_asr.download(lang)
+        elif not model_dir():
+            from huggingface_hub import snapshot_download
+            snapshot_download(MODEL, allow_patterns=['config.json', 'weights.safetensors'], token=False)
+        if not model_info(engine, lang)['ready']:
+            raise RuntimeError('Incomplete model')
+    except Exception as exc:
+        raise RuntimeError('Model indirilemedi. İnternet bağlantısını ve boş disk alanını kontrol edip tekrar deneyin.') from exc
+
+
+def release_whisper():
+    module = sys.modules.get('mlx_whisper.transcribe')
+    if module is not None:
+        module.ModelHolder.model = None
+        module.ModelHolder.model_path = None
+        sys.modules['mlx.core'].clear_cache()
+
+
 def load_engine():
     import mlx.core as mx
     from mlx_whisper.transcribe import ModelHolder
     mx.set_cache_limit(MLX_CACHE_LIMIT)
     location = model_dir()
     if not location:
-        from huggingface_hub import snapshot_download
-        location = snapshot_download(MODEL, allow_patterns=['config.json','weights.safetensors'])
+        download_model('whisper', 'auto')
+        location = model_dir()
     ModelHolder.get_model(location, mx.float16)
     vad_model()
     return location
 
 @contextmanager
-def inference_session():
+def inference_session(engine='whisper', lang='tr'):
+    if engine == 'tinyasr':
+        release_whisper()
+        if not model_info(engine, lang)['ready']:
+            download_model(engine, lang)
+        vad_model()
+        model = tiny_asr.Recognizer(lang)
+        try:
+            yield model
+        finally:
+            model.close()
+        return
     try:
         yield load_engine()
     finally:
@@ -117,7 +159,7 @@ class Track:
         self.voiced = self.quiet = 0
 
 def parallel_live(produce, decode, abort):
-    """Process incoming speech while Whisper runs on its model-loading thread."""
+    """Process incoming speech while recognition runs on its model-loading thread."""
     condition = threading.Condition()
     finals, drafts = deque(), {}
     done = cancelled = False

@@ -3,6 +3,11 @@
 SOURCES = {'Sen': 'You', 'Sistem': 'System', 'Mikrofon': 'Microphone', 'Dosya': 'File'}
 
 MESSAGES = {
+    'Konuşma dilini seçin.': 'Select the spoken language.',
+    'Tanıma motoru değiştirilemedi.': 'Could not switch the recognition engine.',
+    'Önce geçerli işlemin bitmesini bekleyin.': 'Wait for the current operation to finish.',
+    'Model indirilemedi. İnternet bağlantısını ve boş disk alanını kontrol edip tekrar deneyin.':
+        'Model download failed. Check your internet connection and free disk space, then retry.',
     'Geçersiz arayüz dili.': 'Invalid interface language.',
     'Geçersiz çalışma modu.': 'Invalid transcription mode.',
     'Modu değiştirmek için önce oturumu durdurun.': 'Stop the session before changing modes.',

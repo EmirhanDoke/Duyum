@@ -89,6 +89,12 @@ class Bridge:
             saved = None
         self._ui_language = 'en' if saved == 'en' else 'tr'
         self._lock = threading.RLock()
+        self._downloading = False
+        try:
+            engine = (folder / '.engine').read_text().strip()
+        except (OSError, UnicodeError):
+            engine = None
+        self._engine = 'tinyasr' if engine == 'tinyasr' else 'whisper'
         self._file = None
         self._window = None
         self._stop = threading.Event()
@@ -127,10 +133,47 @@ class Bridge:
         html = (audio.ROOT / 'ui/dist/index.html').read_text()
         attrs = f'lang="{self._ui_language}" data-theme="{self._theme()}" data-live-mode="{self._live_mode()}"'
         attrs += f' data-version="{escape(app_version())}"'
+        attrs += f' data-engine="{self._engine}"'
         return html.replace('<html lang="tr"', f'<html {attrs}', 1)
 
     def memory_bytes(self):
         return _memory_bytes()
+
+    def _check_language(self, lang):
+        if lang not in LANGS or (self._engine == 'tinyasr' and lang == 'auto'):
+            raise ValueError(self._text('Konuşma dilini seçin.'))
+
+    def set_engine(self, engine):
+        with self._lock:
+            if engine not in ('whisper', 'tinyasr') or self._busy or self._downloading:
+                raise ValueError(self._text('Tanıma motoru değiştirilemedi.'))
+            self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            (self._folder / '.engine').write_text(engine)
+            self._engine = engine
+            if engine == 'tinyasr':
+                audio.release_whisper()
+
+    def model_info(self, lang):
+        with self._lock:
+            self._check_language(lang)
+            engine = self._engine
+        return audio.model_info(engine, lang)
+
+    def download_model(self, lang):
+        with self._lock:
+            self._check_language(lang)
+            if self._busy or self._downloading:
+                raise ValueError(self._text('Önce geçerli işlemin bitmesini bekleyin.'))
+            self._downloading = True
+            engine = self._engine
+        try:
+            audio.download_model(engine, lang)
+            return audio.model_info(engine, lang)
+        except RuntimeError as exc:
+            raise RuntimeError(self._text(str(exc))) from exc
+        finally:
+            with self._lock:
+                self._downloading = False
 
     def _live_mode(self):
         try:
@@ -197,15 +240,16 @@ class Bridge:
 
     def start(self, kind, lang, mic, save, speakers=True):
         with self._lock:
-            if self._busy or lang not in LANGS or kind not in ('live','file'):
+            self._check_language(lang)
+            if self._busy or self._downloading or kind not in ('live','file'):
                 raise ValueError(self._text('Oturum başlatılamadı.'))
             path = self._file if kind == 'file' else None
             if kind == 'file' and (not path or not path.is_file()):
                 raise ValueError(self._text('Ses dosyasını yeniden seçin.'))
             now = datetime.now()
             self._meta = dict(id=uuid.uuid4().hex,title=path.name if path else now.strftime('Toplantı · %d.%m %H:%M'),
-                              kind=kind,date=now.isoformat(timespec='seconds'),lang=lang)
-            self._status = 'loading' if audio.model_dir() else 'downloading'
+                              kind=kind,date=now.isoformat(timespec='seconds'),lang=lang,engine=self._engine)
+            self._status = 'loading' if self.model_info(lang)['ready'] else 'downloading'
             self._warning = ''
             self._stop.clear()
             self._busy = True
@@ -250,7 +294,10 @@ class Bridge:
         def emit(src,x,a,b,final):
             if self._stop.is_set() and path:
                 return
-            text = audio.decode(x,model,lang)
+            if self._engine == 'tinyasr':
+                text = model.decode(x, src, a, final)
+            else:
+                text = audio.decode(x, model, lang)
             row = dict(src=src,start=round(a,3),end=round(b,3),text=text)
             with self._lock:
                 if final:
@@ -297,7 +344,7 @@ class Bridge:
                     diarizer.close()
 
         try:
-            with audio.inference_session() as model:
+            with audio.inference_session(self._engine, lang) as model:
                 if self._stop.is_set():
                     return
                 if optimized:

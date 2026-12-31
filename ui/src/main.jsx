@@ -13,6 +13,10 @@ const theme=createTheme({fontFamily:'Inter Variable, -apple-system, sans-serif',
 const initial={status:'idle',rows:[],seconds:0,busy:false,level:0}
 const time=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(n=>String(n).padStart(2,'0')).join(':')
 const date=(value,locale)=>new Date(value).toLocaleString(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+function downloadSize(bytes, locale) {
+  const gb = bytes >= 1e9
+  return (bytes / (gb ? 1e9 : 1e6)).toLocaleString(locale, {maximumFractionDigits: gb ? 2 : 1}) + (gb ? ' GB' : ' MB')
+}
 function logo(){
   return <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#694ce8" rx="12"/>{[7,15,25,13,19,8].map((h,i)=><rect key={i} x={6.6+i*4.7} y={20-h/2} width="3.25" height={h} rx="2" fill={i===4?'#87ffe1':'white'}/>)}</svg>
 }
@@ -170,6 +174,10 @@ function App({mode, setMode, setLanguage}){
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
   const [speakers,setSpeakers]=useState(true)
   const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'standard')
+  const [engine,setEngine]=useState(document.documentElement.dataset.engine || 'whisper')
+  const [model,setModel]=useState(null)
+  const [downloading,setDownloading]=useState(false)
+  const [modelError,setModelError]=useState('')
   const [modeError,setModeError]=useState('')
   const [file,setFile]=useState(null),[lang,setLang]=useState('tr'),[mic,setMic]=useState(false),[save,setSave]=useState(true)
   const [history,setHistory]=useState([]),[doc,setDoc]=useState(null),[search,setSearch]=useState(''),[dialog,setDialog]=useState(''),[toast,setToast]=useState('')
@@ -229,6 +237,46 @@ function App({mode, setMode, setLanguage}){
       setPending(false)
     }
   }
+  useEffect(() => {
+    if (!api || dialog !== 'settings' || downloading) return
+    let cancelled = false
+    setModel(null)
+    setModelError(error => error === 'modelError' ? '' : error)
+    api.model_info(lang).then(info => {
+      if (!cancelled) setModel(info)
+    }).catch(() => {
+      if (!cancelled) setModelError('modelError')
+    })
+    return () => { cancelled = true }
+  }, [api, dialog, engine, lang, downloading, state.busy, state.status === 'downloading'])
+
+  async function changeEngine(next) {
+    if (next === engine) return
+    setPending(true)
+    setModelError('')
+    try {
+      await api.set_engine(next)
+      if (next === 'tinyasr' && lang === 'auto') setLang('tr')
+      setEngine(next)
+    } catch {
+      setModelError('engineError')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function downloadModel() {
+    setDownloading(true)
+    setModelError('')
+    try {
+      setModel(await api.download_model(lang))
+    } catch {
+      setModelError('downloadError')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   async function changeLiveMode(next) {
     setModeError('')
     setPending(true)
@@ -249,19 +297,20 @@ function App({mode, setMode, setLanguage}){
     catch { setErr(t.themeError) }
   }
   const appearance = <Appearance api={api} mode={mode} changeMode={changeMode}/>
-  const locked=state.busy||pending, live=view==='live', old=view==='history'
+  const locked=state.busy||pending||downloading, live=view==='live', old=view==='history'
   function go(k,d=null){if(locked)return;setView(k);setDoc(d);update(initial);setSearch('');setErr('');setToast('')}
   const choose=()=>run(async()=>{let f=await api.choose();if(f){setFile(f);update(initial)}})
   const openDoc=async id=>{try{go('history',await api.read(id))}catch{setErr(t.readError)}}
-  const start=()=>run(async()=>{const s=await api.start(view,lang,mic,save,live&&speakers);update(s);if(!s.busy)await refresh(api)})
+  const start=()=>run(async()=>{setModelError('');const s=await api.start(view,lang,mic,save,live&&speakers);update(s);if(!s.busy)await refresh(api)})
   const stop=()=>run(async()=>{await api.stop()})
   const key=doc?.id||null
   const working=state.busy, finishing=state.status==='finishing'
   const pick=view==='file'&&!file
-  const langSelect = <Select aria-label={t.speechLanguage} className="language" data={t.languages} maxDropdownHeight={154} comboboxProps={{middlewares:{flip:true,shift:true,size:true}}}
-    value={lang} onChange={v => setLang(v || lang)} disabled={locked} allowDeselect={false}
+  const langSelect = <Select aria-label={t.speechLanguage} className="language"
+    data={engine === 'tinyasr' ? t.languages.filter(item => item.value !== 'auto') : t.languages} maxDropdownHeight={154} comboboxProps={{middlewares:{flip:true,shift:true,size:true}}}
+    value={lang} onChange={v => {setLang(v || lang);setModelError('')}} disabled={locked} allowDeselect={false}
     leftSection={<Languages size={17}/>} rightSection={<ChevronDown size={14}/>}/>
-  const primary = <Button className={working ? 'primary' : 'primary ready'} disabled={!api || pending || finishing}
+  const primary = <Button className={working ? 'primary' : 'primary ready'} disabled={!api || pending || downloading || finishing}
     color={working ? 'red' : 'iris'} onClick={working ? stop : pick ? choose : start}
     leftSection={finishing ? <Loader size={15}/> : working ? <Square size={13} fill="currentColor"/> :
       pick ? <Plus size={16}/> : <Play size={14} fill="currentColor"/>}>
@@ -323,6 +372,9 @@ function App({mode, setMode, setLanguage}){
           {!old && <div className="preferences">{langSelect}{primary}</div>}
         </>}
       </header>
+      {downloading && !dialog && <Alert icon={<Loader size={16}/>}>{t.status.downloading}…</Alert>}
+      {modelError && !dialog && <Alert color="red" withCloseButton closeButtonLabel={t.close}
+        onClose={() => setModelError('')}>{t[modelError]}</Alert>}
       {(err || state.error) && <Alert color="red" icon={<AlertCircle size={18}/>} withCloseButton
         closeButtonLabel={t.close} onClose={() => {setErr('');update({...state,error:''})}}>{err || state.error}</Alert>}
       {live && state.warning && <Alert color="yellow" icon={<AlertCircle size={18}/>}>{state.warning}</Alert>}
@@ -360,6 +412,25 @@ function App({mode, setMode, setLanguage}){
         <SegmentedControl aria-label={t.interfaceLanguage} fullWidth disabled={!api || pending}
           value={t.language} onChange={changeLanguage}
           data={[{value:'tr',label:'Türkçe'},{value:'en',label:'English'}]}/>
+        <b>{t.recognition}</b>
+        <SegmentedControl aria-label={t.recognition} fullWidth disabled={!api || locked}
+          value={engine} onChange={changeEngine} data={[
+            {value:'whisper',label:'MLX Whisper'}, {value:'tinyasr',label:'TinyASR'}]}/>
+        <div className="flex justify-between items-center gap-4"><b>{t.speechLanguage}</b>{langSelect}</div>
+        <div className="modelPanel" role="status">
+          <div>
+            <b>{engine === 'tinyasr' ? 'TinyASR' : 'MLX Whisper'}{model && ' · ' + model.name}</b>
+            <small>{downloading || state.status === 'downloading' ? t.status.downloading + '…'
+              : !model ? '…' : model.ready ? t.installed
+              : t.notInstalled + ' · ' + downloadSize(model.size, t.locale)}</small>
+          </div>
+          {downloading || state.status === 'downloading' ? <Loader size={18}/>
+            : model?.ready ? <Check size={18} aria-hidden="true"/>
+            : model && <Button leftSection={<Download size={15}/>} size="xs" disabled={locked}
+                onClick={downloadModel}>{t.download}</Button>}
+        </div>
+        {modelError && <Alert color="red">{t[modelError]}</Alert>}
+        <p>{engine === 'tinyasr' && t.smallHint + ' '}{model && !model.ready ? t.autoDownload : t.modelHint}</p>
         <b>{t.liveMode}</b>
         <SegmentedControl aria-label={t.liveMode} fullWidth disabled={!api || locked}
           value={liveMode} onChange={changeLiveMode}
@@ -372,10 +443,9 @@ function App({mode, setMode, setLanguage}){
         <b>{t.appearance}</b>
         <SegmentedControl aria-label={t.theme} fullWidth value={mode} onChange={changeMode}
           data={modes.map(({value,label}) => ({value,label}))}/>
-        <div className="flex justify-between items-center gap-4"><b>{t.speechLanguage}</b>{langSelect}</div>
         <Switch checked={save} disabled={locked} onChange={e=>setSave(e.target.checked)} label={t.autoSave} description={t.saveHint}/>
         <p>{t.preferencesHint}</p>
-        <hr/><b>MLX Whisper · Large v3 Turbo</b><p>{t.modelHint}</p>
+        <hr/>
         <b>FluidAudio · Sortformer v2.1</b><p>{t.speakersHint}</p>
       </div>:dialog==='delete'?<><p>{t.deleteHint}</p><div className="flex justify-end gap-2 mt-6"><Button variant="default" onClick={()=>setDialog('')}>{t.dismiss}</Button><Button color="red" onClick={()=>run(async()=>{await api.remove(key);await refresh(api);setDialog('');go('history')})}>{t.delete}</Button></div></>:<div className="settings">
         <b>{t.meetingAudio}</b><p>{t.meetingHelp}</p>

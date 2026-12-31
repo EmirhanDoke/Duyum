@@ -42,6 +42,7 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           swift --version
+          cargo --version
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -68,7 +69,7 @@ jobs:
           bash package.sh --stage-adhoc "$stage"
           app="$stage/Duyum.app"
           export PYTHONPATH=.
-          for test in check test_live_modes test_speakers test_file_audio; do
+          for test in check test_asr test_live_modes test_speakers test_file_audio; do
             .venv/bin/python "tests/$test.py"
           done
           bash build-pkg.sh "$app"
@@ -80,6 +81,7 @@ jobs:
           info="$installed/Contents/Info.plist"
           test "$(plutil -extract CFBundleShortVersionString raw "$info")" = "$DUYUM_VERSION"
           test "$(plutil -extract CFBundleVersion raw "$info")" = "$DUYUM_BUILD_NUMBER"
+          test -s "$installed/Contents/Frameworks/libtinyasr.dylib"
           test -s "$installed/Contents/Resources/THIRD_PARTY_NOTICES.md"
           test -s "$installed/Contents/Resources/licenses/Notice.txt"
           test -s "$installed/Contents/Resources/models/Sortformer_v2.1.mlmodelc/model1/weights/1-weight.bin"
@@ -123,4 +125,4 @@ jobs:
           test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$BUILT_COMMIT"
           gh release create "$GITHUB_REF_NAME" "$pkg" "$pkg.sha256" \
             --verify-tag --title "Duyum $GITHUB_REF_NAME" --generate-notes \
-            --notes "Apple Silicon ve macOS 15 veya üzeri gerekir. Uygulama ad-hoc imzalıdır. Kurulum paketi imzasızdır ve Apple noter onayı yoktur. Whisper modeli ilk kullanımda indirilir."
+            --notes "Apple Silicon ve macOS 15 veya üzeri gerekir. Uygulama ad-hoc imzalıdır. Kurulum paketi imzasızdır ve Apple noter onayı yoktur. Seçilen konuşma tanıma modeli ilk kullanımda indirilir."
