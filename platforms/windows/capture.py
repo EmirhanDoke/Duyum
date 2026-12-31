@@ -5,13 +5,13 @@ import threading
 import time
 
 import numpy as np
+import soxr
 
 from core.paths import RATE
 
 
 class Mono:
     def __init__(self, rate, channels):
-        import soxr
         self.channels = channels
         self.stream = soxr.ResampleStream(rate, RATE, 1, dtype='float32', quality='HQ')
 
@@ -27,6 +27,8 @@ def live_audio(mic, stop, ready, level, attach):
 
     def callback(source):
         def enqueue(data, frames, timing, flags):
+            if stop.is_set():
+                return None, pa.paComplete
             if flags & pa.paInputOverflow:
                 overflow.set()
             try:
@@ -60,14 +62,19 @@ def live_audio(mic, stop, ready, level, attach):
         for stream in streams:
             stream.start_stream()
         ready()
-        while not stop.is_set():
+        # Stop accepting new packets, then finish the audio already captured.
+        next_check = origin + .5
+        while not stop.is_set() or not packets.empty():
             if overflow.is_set():
                 raise RuntimeError('Ses işleme kuyruğu doldu. Diğer yoğun uygulamaları kapatıp tekrar deneyin.')
+            now = time.monotonic()
+            if now >= next_check:
+                if not all(s.is_active() for s in streams) and not stop.is_set():
+                    raise RuntimeError('Ses bağlantısı kesildi.')
+                next_check = now + .5
             try:
                 src, data, at = packets.get(timeout=.1)
             except queue.Empty:
-                if not all(s.is_active() for s in streams):
-                    raise RuntimeError('Ses bağlantısı kesildi.')
                 continue
             raw = converters[src].convert(data)
             if raw:
@@ -83,7 +90,7 @@ def live_audio(mic, stop, ready, level, attach):
                         end = expected
                 clocks[src] = max(end, duration)
                 level(raw)
-                yield src, raw, clocks[src], packets.qsize() < 25
+                yield src, raw, clocks[src], not stop.is_set() and packets.qsize() < 25
         for src, converter in converters.items():
             tail = converter.convert(b'', last=True)
             if tail:

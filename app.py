@@ -2,7 +2,8 @@ if __name__ == '__main__':
     from multiprocessing import freeze_support
     freeze_support()
     # Windows GUI builds have no console. Libraries use these streams for progress.
-    import os, sys
+    import os
+    import sys
     if sys.stdout is None:
         sys.stdout = open(os.devnull, 'w', encoding='utf-8')
     if sys.stderr is None:
@@ -444,33 +445,50 @@ class Bridge:
         if self._thread:
             self._thread.join(timeout=5)
 
+def _check_file(api, path, lang, require_text):
+    api._file = Path(path).resolve()
+    api.start('file', lang, False, False, False)
+    api._thread.join()
+    print(json.dumps(api.state(), ensure_ascii=False), flush=True)
+    sys.exit(int(bool(api._error) or (require_text and not api._rows)))
+
+
 def main():
     os.umask(0o077)
     if len(sys.argv) == 5 and sys.argv[1] == '--check-file':
-        # A packaged smoke test must not read or change user preferences.
+        # Package checks must not read or change user preferences.
         from tempfile import TemporaryDirectory
         with TemporaryDirectory() as folder:
             api = Bridge(Path(folder))
             api.set_engine(sys.argv[3])
-            api._file = Path(sys.argv[2]).resolve()
-            api.start('file', sys.argv[4], False, False, False)
-            api._thread.join()
-            print(json.dumps(api.state(), ensure_ascii=False), flush=True)
-            sys.exit(int(bool(api._error) or not api._rows))
+            _check_file(api, sys.argv[2], sys.argv[4], True)
     api = Bridge()
-    if len(sys.argv)==3 and sys.argv[1]=='--check-file':
-        api._file=Path(sys.argv[2]).resolve()
-        api.start('file','tr',False,False)
-        api._thread.join()
-        print(json.dumps(api.state(),ensure_ascii=False),flush=True)
-        sys.exit(int(bool(api._error)))
+    if len(sys.argv) == 3 and sys.argv[1] == '--check-file':
+        _check_file(api, sys.argv[2], 'tr', False)
     theme = api._theme()
     win = webview.create_window('Duyum',html=api._html(),js_api=api,width=1170,height=800,min_size=MIN_SIZE,
                                 background_color=THEMES[theme],text_select=True)
     api._window = win
     win.events.before_show += lambda: api._window_theme(theme)
     win.events.closed += api._close
-    webview.start(gui='edgechromium' if WINDOWS else 'cocoa',localization=api._localization())
+    check = sys.argv[1:] == ['--check-window']
+    rendered = threading.Event()
+
+    def probe():
+        try:
+            for _ in range(100):
+                if win.evaluate_js("""Boolean(document.querySelector('#root button') &&
+                        typeof window.pywebview?.api?.start === 'function')"""):
+                    rendered.set()
+                    return
+                time.sleep(.1)
+        finally:
+            win.destroy()
+
+    webview.start(func=probe if check else None, gui='edgechromium' if WINDOWS else 'cocoa',
+                  localization=api._localization())
+    if check and not rendered.is_set():
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

@@ -5,7 +5,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import wave
 
 import numpy as np
@@ -23,6 +23,37 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(len(pcm), 16000)
         np.testing.assert_allclose(pcm[500:-500], .5, atol=.001)
 
+    def test_loopback_and_mic_drain_on_stop(self):
+        stop, ready = threading.Event(), Mock()
+        pa = Mock(paInputOverflow=2, paComplete=1, paContinue=0)
+        audio = pa.PyAudio.return_value
+        audio.get_default_wasapi_loopback.return_value = dict(
+            index=5, defaultSampleRate=48000, maxInputChannels=2)
+        audio.get_default_wasapi_device.return_value = dict(
+            index=1, defaultSampleRate=44100, maxInputChannels=1)
+
+        def stream(**kw):
+            def send():
+                block = np.full(kw['frames_per_buffer']*kw['channels'],
+                                kw['input_device_index']/10, np.float32).tobytes()
+                for _ in range(25):
+                    kw['stream_callback'](block, kw['frames_per_buffer'], {}, 0)
+            return Mock(start_stream=send)
+
+        audio.open.side_effect = stream
+        with patch.dict(sys.modules, pyaudiowpatch=pa):
+            packets = capture.live_audio(True, stop, ready, Mock(), Mock())
+            first = next(packets)
+            stop.set()
+            received = [first, *packets]
+        ready.assert_called_once()
+        audio.terminate.assert_called_once()
+        for src, value in (('Mikrofon', .1), ('Sistem', .5)):
+            data = b''.join(raw for source, raw, _, _ in received if source == src)
+            pcm = np.frombuffer(data, '<f4')
+            self.assertEqual(len(pcm), 16000)
+            np.testing.assert_allclose(pcm[500:-500], value, atol=.001)
+
     def test_cached_model_rejects_modified_weights(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'model'
@@ -37,7 +68,6 @@ class AdapterTests(unittest.TestCase):
                 download.assert_called_once()
 
     def test_whisper_auto_and_explicit_language(self):
-        from unittest.mock import Mock
         model = Mock()
         model.transcribe.return_value = [Mock(text=' Duyum ')]
         pcm = np.zeros(16000, np.float32)

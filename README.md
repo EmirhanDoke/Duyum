@@ -30,6 +30,10 @@ Duyum, Zoom ve Google Meet görüşmelerinde diğer katılımcıların sesini mi
 
 ## Kurulum
 
+**Windows 11 x64** için [taşınabilir sürüm ve kaynak koddan kurulum rehberini](docs/windows.md) izleyin. Windows’ta varsayılan motor TinyASR’dır. Otomatik dil algılama için Ayarlar’dan whisper.cpp’yi seçebilirsiniz.
+
+### macOS 15 ve üzeri
+
 1. [Son sürümün](https://github.com/EmirhanDoke/Duyum/releases/latest) **Assets** bölümünden `Duyum-<sürüm>.pkg` dosyasını indirin.
 2. Paketi çift tıklayıp yükleyicinin adımlarını izleyin. **Uygulamalar → Duyum**’u açın. Python, Rust veya FFmpeg kurmanız gerekmez.
 3. Sol üstteki düğmeyle menüyü açın. **Ayarlar → Konuşma tanıma motoru** bölümünde bir [model seçin](#modeller) ve **İndir**’e basın.
@@ -83,7 +87,7 @@ Diğer seçenekler için [kaynak koddan güncelleme](docs/gelistirme.md#kurulum-
 
 ## Modeller
 
-**TinyASR** daha az bellek kullanır ve Türkçe için küçük bir dil paketi indirir. Konuşma dilini otomatik algılamak istiyorsanız varsayılan motor **MLX Whisper**’ı seçin.
+**TinyASR** daha az bellek kullanır ve Türkçe için küçük bir dil paketi indirir. Otomatik dil algılama için macOS’ta **MLX Whisper**, Windows’ta **whisper.cpp** kullanabilirsiniz. Aşağıdaki ölçümler macOS’a aittir.
 
 | Özellik | MLX Whisper | TinyASR |
 | --- | --- | --- |
@@ -112,7 +116,7 @@ Seçtiğiniz motor hem toplantılarda hem dosyalarda kullanılır. Motoru deği�
 
 **Toplantıdan önce** katılımcıların iznini alın. Seçtiğiniz model eksikse **Başlat** veya **Metne çevir** indirmeyi otomatik başlatır. İndirme bitene kadar canlı ses alınmaz.
 
-1. **Canlı toplantı** ekranında konuşma dilini ve ses kaynağını seçin. **Sistem sesi** Mac’ten gelen tüm sesleri kapsar. Kendi sesiniz için **Sistem + mikrofon** seçin.
+1. **Canlı toplantı** ekranında konuşma dilini ve ses kaynağını seçin. **Sistem sesi** varsayılan çıkıştan gelen sesleri kapsar. Kendi sesiniz için **Sistem + mikrofon** seçin.
 2. **Kişileri ayır** açıkken Duyum sistem sesinde en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Mikrofonunuzu açtıysanız kendi konuşmalarınız **Sen** etiketiyle görünür.
 3. **Başlat**’a basın, macOS’un istediği izinleri verin ve sayacın ilerlemesini bekleyin. Konuşma sürerken taslaklar güncellenir, duraklamalarda satırlar kesinleşir.
 4. **Durdur**’a basın ve son satırın tamamlanmasını bekleyin. **Kopyala** ve **Dışa aktar** yalnızca kesinleşen satırları kullanır.
@@ -125,7 +129,7 @@ Seçtiğiniz motor hem toplantılarda hem dosyalarda kullanılır. Motoru deği�
 
 **Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı** bölümünde Duyum’a izin verin. Kendi sesinizi de kullanıyorsanız **Mikrofon** iznini kontrol edin. Uygulamayı kapatıp yeniden açın. İzin açık göründüğü hâlde sorun sürerse eski Duyum kaydını listeden kaldırıp `/Applications/Duyum.app` kopyasını yeniden ekleyin.
 
-**Kişi ayrımı hazırlanıyor** mesajı sırasında Core ML, uygulamayla gelen Sortformer modelini hazırlar. İlk açılış daha uzun sürebilir. Model yüklenemezse Duyum uyarı verir ve **Sistem** etiketiyle devam eder.
+**Kişi ayrımı hazırlanıyor** mesajı sırasında macOS’ta Core ML, uygulamayla gelen Sortformer modelini hazırlar. İlk açılış daha uzun sürebilir. Model yüklenemezse Duyum uyarı verir ve **Sistem** etiketiyle devam eder.
 
 Kişi numaraları yalnızca o toplantı için geçerlidir. Duyum gerçek adları belirlemez. Üst üste konuşmalarda baskın ses öne çıkar. Çok kısa yanıtlar veya yankı yanlış etiketlere yol açabilir.
 
@@ -141,7 +145,7 @@ Kişi numaraları yalnızca o toplantı için geçerlidir. Duyum gerçek adları
 | **Standart** (varsayılan) | Ses analizi ve metne çevirme sırayla çalışır. Yaklaşık 2,1 saniyede bir taslak istenir. |
 | **Optimize** | Ses analizi metne çevirme sırasında devam eder. Yaklaşık saniyede bir taslak istenir. 160 ms sessizlikten sonra istekler durur. Daha sık güncelleme güç tüketimini artırabilir. |
 
-Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi Mac’in yüküne, seçilen motora ve kişi ayrımına bağlıdır. [Önizleme ve bellek yönetimi](docs/gelistirme.md#canlı-ses-akışı)
+Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi bilgisayarın yüküne, seçilen motora ve kişi ayrımına bağlıdır. [Önizleme ve bellek yönetimi](docs/gelistirme.md#canlı-ses-akışı)
 
 </details>
 
@@ -149,7 +153,7 @@ Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi Ma
 
 1. **Ses dosyası → Dosya seç** ile bir kayıt açın. Duyum WAV, M4A, MP3 ve FLAC dosyalarını ya da MP4 ve MOV videolarındaki ilk ses parçasını işler.
 2. Birden fazla konuşmacı varsa **Kişileri ayır** seçeneğini açın. Dosyalarda varsayılan olarak kapalıdır ve canlı toplantı ayarından bağımsızdır.
-3. **Metne çevir**’e basın. **Ayarlar**’da seçtiğiniz MLX Whisper veya TinyASR metni üretir. Sortformer en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Kaynak dosya değişmez.
+3. **Metne çevir**’e basın. **Ayarlar**’da seçtiğiniz motor metni üretir. Sortformer en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Kaynak dosya değişmez.
 
 Kişi etiketleri ve zaman damgaları geçmişte ve dışa aktarılan belgelerde korunur. Kişi ayrımı ek işlem süresi gerektirir. Ayrıştırıcı yüklenemezse Duyum uyarı verir ve metni kişi etiketleri olmadan üretir.
 
@@ -174,12 +178,14 @@ PDF ve RTF’de konuşmacı etiketleri renkli ve kalındır. Konuşmalar arasın
 
 Duyum transkripsiyon için sesi bir sunucuya göndermez. Canlı sesi kısa süreliğine bellekte işler. Ses, ekran görüntüsü veya kişisel ses profili kaydetmez.
 
+Windows’ta transkriptler ve tercihler `%LOCALAPPDATA%\Duyum`, modeller varsayılan olarak `%USERPROFILE%\.cache\huggingface\hub` altındadır.
+
 | Veri | Mac’inizdeki konumu |
 | --- | --- |
 | Transkriptler ve tercihler | `~/Library/Application Support/Duyum/` |
 | İndirilen tanıma modelleri | `~/.cache/huggingface/hub/` (varsayılan) |
 
-**Geçmişe otomatik kaydet** varsayılan olarak açıktır. Duyum tamamlanmış metni, zamanları, konuşmacı etiketlerini ve oturum bilgilerini okunabilir JSON dosyalarında saklar. **Geçmiş → Klasörü aç** ile kayıtları Finder’da görebilirsiniz. Bir kaydı kaldırmak için **Geçmiş**’te açıp **Sil**’e basın.
+**Geçmişe otomatik kaydet** varsayılan olarak açıktır. Duyum tamamlanmış metni, zamanları, konuşmacı etiketlerini ve oturum bilgilerini okunabilir JSON dosyalarında saklar. **Geçmiş → Klasörü aç** ile kayıtları Finder veya Dosya Gezgini’nde görebilirsiniz. Bir kaydı kaldırmak için **Geçmiş**’te açıp **Sil**’e basın.
 
 Geçmişe eklemeden çalışmak için oturuma başlamadan önce **Ayarlar → Geçmişe otomatik kaydet** seçeneğini kapatın. Metni saklamak isterseniz ekranı değiştirmeden önce dışa aktarın.
 
@@ -187,6 +193,8 @@ Geçmişe eklemeden çalışmak için oturuma başlamadan önce **Ayarlar → Ge
 
 | Komut | İşlev |
 | --- | --- |
+| `.\install.ps1` | Windows geliştirme ortamını hazırlar ve uygulamayı açar. |
+| `.\package.ps1` | Windows için taşınabilir uygulamayı derler. |
 | `bash install.sh` | Bağımlılıkları kurar, imzalama seçeneğini sorar ve Duyum’u yükler veya günceller. |
 | `bash package.sh` | Hazır geliştirme ortamında uygulamayı yeniden derler, mevcut yerel sertifikayla imzalar ve `/Applications/Duyum.app` kopyasını günceller. |
 | `bash build-pkg.sh` | Kurulu uygulamadan `work/dist/` altında ayrı bir `.pkg` üretir. |
