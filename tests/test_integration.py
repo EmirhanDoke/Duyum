@@ -29,17 +29,27 @@ if __name__ == '__main__':
         base=Path(sys.argv[1]).resolve()/'Contents/Frameworks'
         speakers.HELPER=base/'DuyumSpeakers'
         speakers.MODEL=base/'models'/speakers.MODEL.name
-    with TemporaryDirectory() as folder, patch.object(app.audio,'live_audio',audio_stream):
-        api=app.Bridge(Path(folder))
-        api.start('live','en',True,True,True)
-        api._thread.join(180)
-        state=api.state()
-        assert state['status']=='done' and not state['warning'],state
-        print(app.render(state['rows'],'txt'),flush=True)
-        assert [r['src'] for r in state['rows']]==['Kişi 1','Kişi 2','Kişi 1','Sen']
-        assert [p.suffix for p in Path(folder).iterdir()]==['.json']
-        saved=api.history()[0]
-        assert api.read(saved['id'])['rows']==state['rows']
-        assert 'Kişi 2' in api._content(saved['id'],'srt')
-        assert 'Sen' in api._content(saved['id'],'txt')
-        api.remove(saved['id'])
+    for mode in ('standard', 'optimized'):
+        print('Mode', mode, flush=True)
+        with TemporaryDirectory() as folder, patch.object(app.audio,'live_audio',audio_stream):
+            api=app.Bridge(Path(folder))
+            if mode == 'optimized':
+                api.set_live_mode(mode)
+            api.start('live','en',True,True,True)
+            api._thread.join(180)
+            state=api.state()
+            assert state['status']=='done' and not state['warning'],state
+            import mlx.core as mx
+            assert mx.get_cache_memory() == 0, 'Unused MLX buffers remained after stop'
+            assert mx.set_cache_limit(app.audio.MLX_CACHE_LIMIT) == app.audio.MLX_CACHE_LIMIT
+            print(app.render(state['rows'],'txt'),flush=True)
+            assert [r['src'] for r in state['rows']]==['Kişi 1','Kişi 2','Kişi 1','Sen']
+            saved, = api.history()
+            files = {saved['id']+'.json'}
+            if mode == 'optimized':
+                files.add('.live-mode')
+            assert {p.name for p in Path(folder).iterdir()} == files
+            assert api.read(saved['id'])['rows']==state['rows']
+            assert 'Kişi 2' in api._content(saved['id'],'srt')
+            assert 'Sen' in api._content(saved['id'],'txt')
+            api.remove(saved['id'])

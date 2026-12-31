@@ -160,6 +160,8 @@ function App({mode, setMode}){
   const compact=useMediaQuery('(max-width: 1060px)')
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
   const [speakers,setSpeakers]=useState(true)
+  const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'standard')
+  const [modeError,setModeError]=useState('')
   const [file,setFile]=useState(null),[lang,setLang]=useState('tr'),[mic,setMic]=useState(false),[save,setSave]=useState(true)
   const [history,setHistory]=useState([]),[doc,setDoc]=useState(null),[search,setSearch]=useState(''),[dialog,setDialog]=useState(''),[toast,setToast]=useState('')
   const [pending,setPending]=useState(false),[err,setErr]=useState('')
@@ -198,6 +200,18 @@ function App({mode, setMode}){
   async function run(task){
     setPending(true); setErr('')
     try {await task()}catch(e){setErr(e.message||'İşlem tamamlanamadı.')}finally{setPending(false)}
+  }
+  async function changeLiveMode(next) {
+    setModeError('')
+    setPending(true)
+    try {
+      await api.set_live_mode(next)
+      setLiveMode(next)
+    } catch {
+      setModeError('Çalışma modu kaydedilemedi. Lütfen tekrar deneyin.')
+    } finally {
+      setPending(false)
+    }
   }
   async function changeMode(next) {
     if (mode === next) return
@@ -314,12 +328,21 @@ function App({mode, setMode}){
     </main>
     <Modal opened={!!dialog} onClose={()=>setDialog('')} title={dialog==='settings'?'Ayarlar':dialog==='delete'?'Transkript silinsin mi?':'Duyum nasıl kullanılır?'} closeButtonProps={{'aria-label':'Kapat'}}>
       {dialog==='settings'?<div className="settings">
+        <b>Canlı transkripsiyon modu</b>
+        <SegmentedControl aria-label="Canlı transkripsiyon modu" fullWidth disabled={!api || locked}
+          value={liveMode} onChange={changeLiveMode}
+          data={[{value:'standard',label:'Standart'},{value:'optimized',label:'Optimize'}]}/>
+        <p>{liveMode==='optimized'
+          ? 'Ses analizi ve metne çevirme paralel çalışır. Taslaklar daha sık güncellenir ve güç tüketimi artabilir.'
+          : 'Ses analizi ve metne çevirme sırayla çalışır. Taslaklar yaklaşık 2 saniyede bir güncellenir.'}
+          {working && ' Modu değiştirmek için oturumu durdurun.'}</p>
+        {modeError && <Alert color="red">{modeError}</Alert>}
         <b>Görünüm</b>
         <SegmentedControl aria-label="Tema" fullWidth value={mode} onChange={changeMode}
           data={modes.map(({value,label}) => ({value,label}))}/>
         <div className="flex justify-between items-center gap-4"><b>Konuşma dili</b>{langSelect}</div>
         <Switch checked={save} disabled={locked} onChange={e=>setSave(e.target.checked)} label="Geçmişe otomatik kaydet" description="Tamamlanan metinleri yalnızca bu Mac’te tutar."/>
-        <p>Tema tercihiniz kaydedilir. Dil ve otomatik kayıt ayarları bu oturum için geçerlidir.</p>
+        <p>Mod ve tema tercihleriniz kaydedilir. Dil ve otomatik kayıt ayarları bu oturum için geçerlidir.</p>
         <hr/><b>MLX Whisper · Large v3 Turbo</b><p>Model Mac’inizde çalışır. İlk indirmeden sonra konuşmalar internet bağlantısı olmadan da işlenebilir.</p>
         <b>FluidAudio · Sortformer v2.1</b><p>Canlı toplantıda “Kişileri ayır” açıkken en fazla dört konuşmacı Core ML ile yerel olarak ayrılır. Mikrofon ayrı bir kanaldır.</p>
       </div>:dialog==='delete'?<><p>Bu metin Mac’inizdeki Duyum geçmişinden kalıcı olarak silinecek.</p><div className="flex justify-end gap-2 mt-6"><Button variant="default" onClick={()=>setDialog('')}>Vazgeç</Button><Button color="red" onClick={()=>run(async()=>{await api.remove(key);await refresh(api);setDialog('');go('history')})}>Sil</Button></div></>:<div className="settings">

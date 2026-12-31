@@ -5,6 +5,7 @@ if __name__ == '__main__':
 from datetime import datetime
 from pathlib import Path
 from contextlib import closing
+from functools import partial
 import ctypes
 import json
 import os
@@ -88,6 +89,23 @@ class Bridge:
     def memory_bytes(self):
         return _memory_bytes()
 
+    def _live_mode(self):
+        try:
+            if (self._folder / '.live-mode').read_text().strip() == 'optimized':
+                return 'optimized'
+        except (OSError, UnicodeError):
+            pass
+        return 'standard'
+
+    def set_live_mode(self, mode):
+        if mode not in ('standard', 'optimized'):
+            raise ValueError('Geçersiz çalışma modu.')
+        with self._lock:
+            if self._busy:
+                raise ValueError('Modu değiştirmek için önce oturumu durdurun.')
+            self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            (self._folder / '.live-mode').write_text(mode)
+
     def _theme(self):
         try:
             name = (self._folder / '.theme').read_text().strip()
@@ -150,7 +168,9 @@ class Bridge:
             self._rows, self._draft, self._error = [], {}, ''
             self._rev += 1
             self._level = self._began = self._elapsed = self._total = 0.
-            self._thread = threading.Thread(target=self._run,args=(path,lang,mic,save,speakers and not path),daemon=True)
+            optimized = kind == 'live' and self._live_mode() == 'optimized'
+            self._thread = threading.Thread(target=self._run,
+                args=(path,lang,mic,save,speakers and not path,optimized),daemon=True)
             self._thread.start()
             return self.state()
 
@@ -181,10 +201,8 @@ class Bridge:
     def _speaker_warning(self, reason):
         self._warning = reason + ' Toplantı metni “Sistem” etiketiyle devam edecek.'
 
-    def _run(self, path, lang, mic, save, speakers):
-        diarizer = None
+    def _run(self, path, lang, mic, save, speakers, optimized):
         received = False
-        tracks = {}
         def emit(src,x,a,b,final):
             if self._stop.is_set() and path:
                 return
@@ -199,42 +217,55 @@ class Bridge:
                 elif text:
                     self._draft[src] = dict(row,draft=True)
                 self._rev += 1
+
+        def process(emit):
+            nonlocal received
+            tracks = {}
+            diarizer = None
+            track_type = partial(audio.Track, optimized=True) if optimized else audio.Track
+            try:
+                if path:
+                    stream = audio.file_audio(path,self._stop,self._file_ready,self._attach)
+                else:
+                    if speakers:
+                        self._status = 'speakers'
+                        diarizer = LiveSpeakers(emit,self._speaker_warning,track=track_type,cancel=self._stop)
+                        if self._stop.is_set():
+                            return
+                        tracks['Sistem'] = diarizer
+                    self._status = 'permission'
+                    stream = audio.live_audio(mic,self._stop,self._ready,self._meter,self._attach)
+                with closing(stream):
+                    for src, buf, end, preview in stream:
+                        received = True
+                        if speakers and src == 'Mikrofon':
+                            src = 'Sen'
+                        if src not in tracks:
+                            tracks[src] = track_type(lambda *args,s=src: emit(s,*args),not path)
+                        tracks[src].feed(buf,end,preview)
+                        if path:
+                            self._elapsed = end
+                self._status = 'finishing'
+                for track in tracks.values():
+                    track.flush()
+            finally:
+                if diarizer:
+                    diarizer.close()
+
         try:
-            model = audio.load_engine()
-            if self._stop.is_set():
-                return
-            if path:
-                stream = audio.file_audio(path,self._stop,self._file_ready,self._attach)
-            else:
-                if speakers:
-                    self._status = 'speakers'
-                    diarizer = LiveSpeakers(emit,self._speaker_warning,cancel=self._stop)
-                    if self._stop.is_set():
-                        return
-                    tracks['Sistem'] = diarizer
-                self._status = 'permission'
-                stream = audio.live_audio(mic,self._stop,self._ready,self._meter,self._attach)
-            with closing(stream):
-                for src, buf, end, preview in stream:
-                    received = True
-                    if speakers and src == 'Mikrofon':
-                        src = 'Sen'
-                    if src not in tracks:
-                        tracks[src] = audio.Track(lambda *args,s=src: emit(s,*args),not path)
-                    tracks[src].feed(buf,end,preview)
-                    if path:
-                        self._elapsed = end
-            self._status = 'finishing'
-            for track in tracks.values():
-                track.flush()
+            with audio.inference_session() as model:
+                if self._stop.is_set():
+                    return
+                if optimized:
+                    audio.parallel_live(process, emit, self.stop)
+                else:
+                    process(emit)
         except Exception as e:
             if '--check-file' in sys.argv:
                 import traceback
                 traceback.print_exc()
             self._error = str(e)[:700] or 'Ses işlenemedi.'
         finally:
-            if diarizer:
-                diarizer.close()
             with self._lock:
                 if self._began:
                     self._elapsed = time.monotonic()-self._began
@@ -338,7 +369,7 @@ def main():
         sys.exit(int(bool(api._error)))
     html = (audio.ROOT/'ui/dist/index.html').read_text()
     theme = api._theme()
-    html = html.replace('<html ', f'<html data-theme="{theme}" ', 1)
+    html = html.replace('<html ', f'<html data-theme="{theme}" data-live-mode="{api._live_mode()}" ', 1)
     win = webview.create_window('Duyum',html=html,js_api=api,width=1170,height=800,min_size=MIN_SIZE,
                                 background_color=THEMES[theme],text_select=True)
     api._window = win

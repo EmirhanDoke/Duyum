@@ -42,11 +42,13 @@ private func run() throws {
     diarizer.initialize(models: try SortformerModels(config: config, main: model))
     defer { diarizer.cleanup() }
     try send([])
-    while let header = try readExactly(4) {
-        let count = Int(header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian)
-        guard count <= 16000 else { throw StreamError.invalidFrame }
-        let previous = diarizer.numFramesProcessed
-        try autoreleasepool {
+    while true {
+        // Drain temporary Foundation objects from both the header and payload reads.
+        let finished = try autoreleasepool { () throws -> Bool in
+            guard let header = try readExactly(4) else { return true }
+            let count = Int(header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian)
+            guard count <= 16000 else { throw StreamError.invalidFrame }
+            let previous = diarizer.numFramesProcessed
             if count == 0 {
                 _ = try diarizer.finalizeSession()
             } else {
@@ -59,8 +61,9 @@ private func run() throws {
             let recent = diarizer.timeline.finalizedPredictions.suffix(added * 4)
             guard recent.count == added * 4 else { throw StreamError.invalidFrame }
             try send(recent)
+            return count == 0
         }
-        if count == 0 { break }
+        if finished { break }
     }
 }
 

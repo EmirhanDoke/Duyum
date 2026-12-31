@@ -60,7 +60,7 @@ Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol �
 Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil ve ses kaynağı ikinci sıraya geçer.
 
 - **Tema** seçmek için sol alttaki simgeyi veya **Ayarlar → Görünüm** bölümünü kullanın. Açık, Hafif karanlık ve Karanlık seçeneklerinden son seçiminiz bir sonraki açılışta korunur.
-- **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz.
+- **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz. MLX’in yeniden kullanmak üzere tuttuğu boş bellek için 512 MiB önbellek sınırı uygulanır. Toplam kullanım modelin ağırlıklarını ve işlem sırasında gereken belleği de içerir. Oturum bitince boş önbellek temizlenir. Whisper modeli sonraki oturum için bellekte kalır.
 - **Geçmiş → Klasörü aç** düğmesi, transkriptlerin kaydedildiği `~/Library/Application Support/Duyum/` klasörünü Finder’da açar.
 
 ## Toplantı
@@ -70,6 +70,15 @@ Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil v
 3. Kendi sesinizi de istiyorsanız **Sistem + mikrofon** seçeneğini kullanın. Kulaklık yankıyı azaltır. Zoom veya Meet’te sessize almak Duyum’un mikrofonunu kapatmaz.
 4. **Başlat** düğmesine basın. İlk kullanımda macOS izin ister. Gerekirse Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünde Duyum’a izin verin. Mikrofon açıksa Mikrofon bölümünü de kontrol edin. Uygulamayı yeniden açmanız gerekebilir.
 5. Geçen süre sayacının başlamasını bekleyin. Konuşma devam ederken taslaklar güncellenir, duraklamada kesinleşir. **Durdur** düğmesine basın ve tamamlanmasını bekleyin. Metin alanının sağ altındaki **Kopyala** ve **Dışa aktar** düğmeleri kesinleşmiş satırları kullanır.
+
+### Canlı transkripsiyon modu
+
+Sol menüden **Ayarlar → Canlı transkripsiyon modu** bölümünü açın. Modu değiştirmek için önce devam eden oturumu durdurun. Seçiminiz bu Mac’te saklanır. Dosya transkripsiyonu bu ayardan etkilenmez.
+
+- **Standart** varsayılan moddur. Ses analizi ve metne çevirme sırayla çalışır. Konuşma sürerken yaklaşık 2,1 saniyede bir taslak istenir.
+- **Optimize** modunda Whisper metin üretirken yeni sesin konuşma algılaması ve açıksa kişi ayrımı devam eder. Yaklaşık 1 saniyede bir taslak istenir. Yoğunlukta son taslak tutulur ve kesinleşecek bölümlere öncelik verilir. Daha sık model çalıştırmak güç tüketimini artırabilir.
+
+Bu süreler taslakların hazırlanma aralığıdır. İlk metnin ekranda görünmesi Mac’in yüküne, konuşmacı ayrımına ve modelin işlem süresine de bağlıdır. İki mod aynı Whisper modelini ve konuşma bitiş kurallarını kullanır.
 
 ### Kişileri ayır
 
@@ -159,6 +168,7 @@ Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Sa
 ```bash
 export PYTHONPATH=.
 .venv/bin/python tests/check.py
+.venv/bin/python tests/test_live_modes.py
 .venv/bin/python tests/test_file_audio.py
 .venv/bin/python tests/test_speakers.py
 # Yalnızca kalıcı imzalama ile kurduysanız çalıştırın
@@ -168,4 +178,4 @@ swiftc -module-cache-path "$(cd work && pwd -P)/SwiftModules" tests/Voice.swift 
 .venv/bin/python tests/test_integration.py /Applications/Duyum.app
 ```
 
-Kurulum ve entegrasyon testleri için önce paketi derleyin. Kurulum testi, uygulamanın ve yardımcıların imzalarını salt okunur olarak doğrular. Entegrasyon testi, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanır. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.
+Kurulum ve entegrasyon testleri için önce paketi derleyin. Kurulum testi, uygulamanın ve yardımcıların imzalarını salt okunur olarak doğrular. Entegrasyon testi, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanarak iki canlı modu da sınar. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.

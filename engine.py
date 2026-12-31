@@ -1,5 +1,6 @@
 """Local speech pipeline. Audio exists only in short in-memory buffers."""
 from collections import deque
+from contextlib import contextmanager
 from pathlib import Path
 from functools import lru_cache
 import os
@@ -16,6 +17,8 @@ os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
 MODEL = 'mlx-community/whisper-large-v3-turbo'
 RATE = 16000
 FRAME = 512
+# Only unused MLX buffers. Leave model weights and working memory unrestricted.
+MLX_CACHE_LIMIT = 512 * 1024**2
 
 def model_dir():
     cache = Path(os.getenv('HF_HUB_CACHE', Path(os.getenv('HF_HOME', Path.home()/'.cache/huggingface'))/'hub'))
@@ -35,6 +38,7 @@ def vad_model():
 def load_engine():
     import mlx.core as mx
     from mlx_whisper.transcribe import ModelHolder
+    mx.set_cache_limit(MLX_CACHE_LIMIT)
     location = model_dir()
     if not location:
         from huggingface_hub import snapshot_download
@@ -42,6 +46,16 @@ def load_engine():
     ModelHolder.get_model(location, mx.float16)
     vad_model()
     return location
+
+@contextmanager
+def inference_session():
+    try:
+        yield load_engine()
+    finally:
+        # The decoder has finished. Keep the model loaded, release unused buffers.
+        mx = sys.modules.get('mlx.core')
+        if mx is not None:
+            mx.clear_cache()
 
 def decode(audio, location, lang):
     from mlx_whisper import transcribe
@@ -52,7 +66,8 @@ def decode(audio, location, lang):
 
 class Track:
     """One recurrent Silero state per source. Replace previews until a pause commits text."""
-    def __init__(self, send, live):
+    def __init__(self, send, live, optimized=False):
+        self.preview_interval = 1.0 if optimized else 2.1
         self.send, self.live = send, live
         self.state = np.zeros((2, 1, 128), np.float32)
         self.ctx = np.zeros(64, np.float32)
@@ -91,7 +106,7 @@ class Track:
             n = len(self.frames)
             if self.quiet >= (19 if self.live else 32) or (n > 350 and self.quiet >= 5) or n >= 715:
                 self.flush()
-            elif self.live and preview and self.voiced >= 7 and t-self.last >= 2.1:
+            elif self.live and preview and self.voiced >= 7 and t-self.last >= self.preview_interval:
                 self.send(np.concatenate(self.frames), self.start, self.end, False)
                 self.last = t
 
@@ -100,6 +115,66 @@ class Track:
             self.send(np.concatenate(self.frames), self.start, self.end, True)
         self.frames.clear()
         self.voiced = self.quiet = 0
+
+def parallel_live(produce, decode, abort):
+    """Process incoming speech while Whisper runs on its model-loading thread."""
+    condition = threading.Condition()
+    finals, drafts = deque(), {}
+    done = cancelled = False
+    failure = None
+
+    def enqueue(src, samples, start, end, final):
+        item = (src, samples, start, end, final)
+        with condition:
+            # A newer preview or a final supersedes a queued preview for this source.
+            drafts.pop(src, None)
+            if final:
+                condition.wait_for(lambda: cancelled or len(finals) < 8)
+            if cancelled:
+                return
+            if final:
+                finals.append(item)
+            else:
+                drafts[src] = item
+            condition.notify_all()
+
+    def run():
+        nonlocal done, failure
+        try:
+            produce(enqueue)
+        except Exception as exc:
+            failure = exc
+        finally:
+            with condition:
+                done = True
+                drafts.clear()
+                condition.notify_all()
+
+    worker = threading.Thread(target=run, name='Duyum-LiveAudio', daemon=True)
+    worker.start()
+    try:
+        while True:
+            with condition:
+                condition.wait_for(lambda: finals or drafts or done)
+                if finals:
+                    item = finals.popleft()
+                    condition.notify_all()
+                elif drafts:
+                    item = drafts.pop(next(iter(drafts)))
+                else:
+                    break
+            decode(*item)
+    except BaseException:
+        with condition:
+            cancelled = True
+            condition.notify_all()
+        abort()
+        raise
+    finally:
+        worker.join()
+    if failure:
+        raise failure
+
 
 def file_audio(path, stop, ready, attach):
     # DuyumCapture writes a Float64 duration followed by mono Float32 samples.
