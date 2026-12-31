@@ -12,7 +12,7 @@ Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dos
 bash install.sh
 ```
 
-`bash installer.sh` de aynı kurulum menüsünü açar. Her iki komut da aynı seçenekleri kabul eder. Kurulum sırasında `.pkg` dosyası oluşturulmaz.
+Kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyayı ayrıca üretmek için `bash build-pkg.sh` çalıştırın.
 
 ### Kurulum seçenekleri
 
