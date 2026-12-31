@@ -14,11 +14,22 @@ ui/dist/
 work
 *.app
 *.dmg
+*.pkg
 .build/
 .swiftpm/
 DerivedData/
 *.xcuserstate
 *.xcuserdata/
+
+# Local signing keys and certificates
+*.pem
+*.p12
+*.pfx
+*.key
+*.cer
+*.p8
+*.keychain
+*.keychain-db
 
 # Local models and recordings / transcripts
 models/

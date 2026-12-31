@@ -2,6 +2,16 @@
 
 Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çeviren Türkçe arayüzlü bir uygulamadır. MLX Whisper konuşmayı metne dönüştürür. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
 
+## Lisans
+
+Duyum’un kaynak kodu ve arayüzü [MIT lisansı](LICENSE) ile yayımlanır. Modeller ve diğer bağımlılıklar kendi lisanslarına tabidir. Kaynaklar, atıflar ve lisans metinleri [üçüncü taraf bildirimlerinde](THIRD_PARTY_NOTICES.md) yer alır.
+
+| Model | Nasıl sağlanır? |
+| --- | --- |
+| Silero VAD 6.0 | `vad.onnx` olarak depoda ve uygulamada bulunur. [Silero Team’in MIT bildirimi](licenses/Silero-VAD.txt) dosyayla birlikte dağıtılır. |
+| Sortformer v2.1 | Derlemede indirilir ve uygulamaya eklenir. Fluid Inference’ın Core ML dönüşümü [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ile yayımlanmıştır. [NVIDIA lisansı](licenses/NVIDIA-Open-Model-License.txt) ve [atıf bildirimi](licenses/Notice.txt) pakete dahildir. |
+| Whisper Large v3 Turbo | İlk kullanımda Hugging Face üzerinden indirilir ve Mac’te önbelleğe alınır. |
+
 ## Kurulum
 
 Duyum için Apple Silicon işlemcili bir Mac ve macOS 15 veya üzeri gerekir.
@@ -141,6 +151,8 @@ bash build-pkg.sh
 ```
 
 Bu komut `/Applications/Duyum.app` içindeki sürümü paketler. Kaynak kodu derlemez ve kurulu uygulamayı değiştirmez. Farklı bir uygulama kopyası için `bash build-pkg.sh "/klasör/Duyum.app"` çalıştırabilirsiniz.
+
+Lisans bildirimlerinin güncel pakete girmesi için önce uygulamayı güncel kaynak koddan derleyin. Finder’da **Duyum.app → Paket İçeriğini Göster → Contents → Resources** yolundan `LICENSE`, `THIRD_PARTY_NOTICES.md` ve `licenses/` klasörüne ulaşabilirsiniz. Uygulamayı paylaşırken bu dosyaları koruyun.
 
 Çıktı `work/dist/Duyum-<sürüm>.pkg` dosyasıdır. Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter onayı yoktur.
 

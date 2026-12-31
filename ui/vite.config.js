@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 export default defineConfig({
-  base:'./', build:{assetsInlineLimit:1000000,target:'safari16',cssCodeSplit:false},
+  base:'./', build:{assetsInlineLimit:1000000,target:'safari16',cssCodeSplit:false,license:{fileName:'ui-licenses.md'}},
   plugins:[tailwindcss(),{
     name:'offline-html',apply:'build',closeBundle(){
       let html=fs.readFileSync('dist/index.html','utf8')
