@@ -4,7 +4,33 @@ Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını 
 
 ## Kurulum
 
-Duyum için Apple Silicon işlemcili bir Mac, macOS 15 veya üzeri ve Swift 6.2 veya üzeri gerekir. İlk derleme için internet bağlantısı gerekir. Xcode Command Line Tools yüklü değilse Terminal’de `xcode-select --install` çalıştırıp kurulumun tamamlanmasını bekleyin.
+Duyum için Apple Silicon işlemcili bir Mac ve macOS 15 veya üzeri gerekir.
+
+### .pkg ile kurulum
+
+`Duyum-<sürüm>.pkg` dosyasına çift tıklayın ve macOS Yükleyici’deki adımları izleyin. Duyum, Uygulamalar klasörüne kurulur. Bu yöntemde `install.sh` çalıştırmanız gerekmez.
+
+**FFmpeg ve ffprobe, Duyum’un .pkg dosyasına dahil değildir.** Ses veya video dosyalarını metne çevirmek için bu araçları ayrıca yükleyin. Yalnızca canlı toplantıları yazıya çevirecekseniz bu adımı atlayabilirsiniz.
+
+1. Terminal’de `brew --version` çalıştırın. Komut bulunamazsa [Homebrew kurulum kılavuzunu](https://docs.brew.sh/Installation) izleyin. Kurulum sonunda gösterilen **Next steps** adımlarını tamamlayıp Terminal’i yeniden açın.
+2. [FFmpeg’i Homebrew ile](https://formulae.brew.sh/formula/ffmpeg) yükleyin. Aynı komut `ffprobe` aracını da kurar.
+
+   ```bash
+   brew install ffmpeg
+   ```
+
+3. Her iki aracın da sürüm bilgisi gösterdiğini doğrulayın.
+
+   ```bash
+   ffmpeg -version
+   ffprobe -version
+   ```
+
+4. Duyum açıksa **⌘Q** ile kapatıp yeniden açın. **Ses dosyası** sekmesinden bir dosya seçerek deneyin.
+
+### Kaynak koddan kurulum
+
+İlk derleme için internet bağlantısı ve Swift 6.2 veya üzeri gerekir. Xcode Command Line Tools yüklü değilse Terminal’de `xcode-select --install` çalıştırıp kurulumun tamamlanmasını bekleyin.
 
 Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dosyasının bulunduğu klasöre geçin. Duyum açıksa **⌘Q** ile kapatın ve kendi hesabınızla, `sudo` kullanmadan çalıştırın.
 
@@ -14,7 +40,7 @@ bash install.sh
 
 Kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyayı ayrıca üretmek için `bash build-pkg.sh` çalıştırın.
 
-### Kurulum seçenekleri
+### Kaynak koddan kurulum seçenekleri
 
 | Menü | İmzalama | Güncelleme sırasında |
 | --- | --- | --- |
@@ -27,7 +53,7 @@ Betik `uv`, Node.js ve npm ile FFmpeg ve ffprobe araçlarını kontrol eder. Eks
 
 Her iki seçenek de proje içinde Python 3.12 için bir `.venv` ortamı hazırlar, bağımlılıkları kurar ve uygulamayı derleyip imzasını doğrular. Hesabınızın **`/Applications`** klasörüne yazma yetkisi olmalıdır. Kurulum tamamlandığında Uygulamalar klasöründeki **Duyum.app** dosyasını açın.
 
-### Güncelleme ve imzalama seçeneğini değiştirme
+### Kaynak koddan güncelleme ve imzalama seçeneğini değiştirme
 
 Duyum’u **⌘Q** ile kapatın. Depoyu Git ile klonladıysanız proje klasöründe şu komutları çalıştırın.
 
@@ -43,7 +69,7 @@ ZIP ile kurduysanız güncel arşivi açıp yeni klasörde `bash install.sh` ça
 
 ## Başlarken
 
-Kurulumdan sonra Duyum’u açmak için Terminal veya tarayıcı gerekmez. Her iki kurulum seçeneği de yerel imza kullanır. Paket için Apple noter onayı alınmamıştır.
+Kurulumdan sonra Duyum’u açmak için Terminal veya tarayıcı gerekmez. Kaynak koddan kurulumda her iki imzalama seçeneği de yerel imza kullanır. Paket için Apple noter onayı alınmamıştır.
 
 Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir.
 
