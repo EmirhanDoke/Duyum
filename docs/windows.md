@@ -29,4 +29,27 @@ git switch feature/windows
 
 Betik Python 3.12 ortamını kurar, arayüzü ve yerel yardımcıları derler, uygulamayı açar. Yalnızca geliştirme ortamını hazırlamak için `.\install.ps1 -NoLaunch` kullanın. Taşınabilir uygulama için `.\package.ps1` çalıştırın. Çıktı `work\dist\Duyum\` klasöründe oluşur. Kurulum sırasında tanıma modeli indirilmez.
 
-Ortak Python bileşenleri `core/`, platforma özel kod ve paket tanımları `platforms/windows/` ve `platforms/macos/`, ortak arayüz `ui/` altındadır. Windows CI, Windows Server 2025 x64 üzerinde çalışır. Gerçek toplantı sesi ve mikrofonu ayrıca Windows 11 donanımında sınamak gerekir.
+Ortak Python bileşenleri `core/`, platforma özel kod ve paket tanımları `platforms/windows/` ve `platforms/macos/`, ortak arayüz `ui/` altındadır.
+
+## Doğrulama
+
+Windows CI, Windows Server 2025 x64 üzerinde çalışır. Birim testlerinin yanında paketlenmiş WebView2 penceresini, React ile Python arasındaki bağlantıyı ve her iki motorun aynı ses dosyasını çevrimdışı işleyebildiğini sınar. Konuşmacı testi tek konuşmacılı bir örnek kullanır.
+
+Geliştirme ortamında donanım gerektirmeyen testleri proje kökünde çalıştırabilirsiniz.
+
+~~~powershell
+$env:PYTHONPATH = '.'
+$env:PYTHONUTF8 = '1'
+node --test tests/transcript.test.mjs
+foreach ($test in 'test_asr', 'test_live_modes', 'test_speakers', 'test_windows') {
+    & .\.venv\Scripts\python.exe "tests\$test.py"
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
+~~~
+
+Gerçek toplantı sesi ve mikrofon için Windows 11 üzerinde şu kontrolleri yapın.
+
+1. Varsayılan çıkışta konuşma içeren bir kayıt oynatın. **Sistem sesi** modunda yalnızca kaydın metnini görmelisiniz.
+2. **Sistem + mikrofon** ile kulaklık kullanarak konuşun. Kişi ayrımını açtığınızda kendi sesiniz **Sen** olarak görünmelidir.
+3. Konuşurken **Durdur**’a basın. Son cümleyi ve geçmişe kaydedilen metni karşılaştırın.
+4. Her iki motoru ve konuşmacı modelini indirdikten sonra bağlantıyı kesin. Aynı kaydı **Dosya** sekmesinden her iki motorla da işleyin.

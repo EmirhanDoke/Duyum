@@ -2,6 +2,8 @@
 
 [← Duyum](../README.md) · [Kurulum ve güncelleme](#kurulum-ve-güncelleme) · [Derleme](#derleme) · [Testler](#testler) · [Sürüm yayımlama](#sürüm-yayımlama)
 
+Bu sayfada macOS derlemesi anlatılır. Windows 11 x64 için [Windows geliştirme ve kurulum rehberine](windows.md) bakın.
+
 ## Kurulum ve güncelleme
 
 Kurulum hedefi `/Applications/Duyum.app` klasörüdür. Apple Silicon üzerinde yerel bir arm64 Terminal oturumu açın. macOS 15 veya üzeri, ilk derleme için internet ve `/Applications` klasörüne yazma yetkisi gerekir. Kurulumdan önce Duyum’u ⌘Q ile kapatın. Betikleri kendi hesabınızla çalıştırın, `sudo` kullanmayın.
@@ -52,7 +54,7 @@ bash compile.sh
 .venv/bin/python app.py
 ```
 
-[compile.sh](../compile.sh), Swift yardımcılarını ve Rust kütüphanesini derler. İlk çalıştırmada [build-tinyasr.sh](../build-tinyasr.sh) yalnızca sabitlenmiş TinyASR kaynaklarını alır. SwiftPM, FluidAudio 0.18.8’i getirir. [prepare_model.py](../prepare_model.py), eksikse Sortformer v2.1’i `work/models` altına indirir.
+[compile.sh](../compile.sh), Swift yardımcılarını ve Rust kütüphanesini derler. İlk çalıştırmada [build-tinyasr.sh](../build-tinyasr.sh) yalnızca sabitlenmiş TinyASR kaynaklarını alır. SwiftPM, FluidAudio 0.18.8’i getirir. [prepare_model.py](../platforms/macos/prepare_model.py), eksikse Sortformer v2.1’i `work/models` altına indirir.
 
 Silero VAD ve Sortformer uygulamaya dahildir. Whisper ve TinyASR tanıma modellerini Ayarlar’dan veya ilk kullanımda indirirsiniz. Geliştirme ortamında `mlx-whisper` bağımlılığı olarak bulunan PyTorch, [Duyum.spec](../platforms/macos/Duyum.spec) ile uygulama paketinin dışında tutulur.
 
@@ -85,7 +87,7 @@ Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter ona
 | Ses girişi | [Capture.swift](../platforms/macos/Capture.swift) sistem sesini ve isteğe bağlı mikrofonu ScreenCaptureKit ile alır. Görüntü çıkışı eklemez. [FileAudio.swift](../platforms/macos/FileAudio.swift) ses dosyalarında AVAudioFile, videoların ilk ses parçasında AVAssetReader kullanır. AVAudioConverter sesi 16 kHz mono Float32 PCM’e dönüştürür. |
 | Konuşmacılar | [speakers.py](../core/speakers.py) sistem sesini veya dosyadan çözülen sesi bellek içi borularla [Swift yardımcısına](../platforms/macos/Speakers/) aktarır. FluidAudio ve Sortformer v2.1, Core ML üzerinden CPU ve Neural Engine kullanır. Mikrofon ayrı işlenir. Dosyalarda yalnızca kesinleşen bölümler seçili motora iletilir. Oturum bitince yardımcı kapanır. |
 | Konuşma algılama | [engine.py](../core/engine.py), Silero VAD ile konuşma sınırlarını bulur. Standart ve Optimize modları aynı bitiş kurallarını kullanır. |
-| Metne çevirme | [engine.py](../core/engine.py) MLX Whisper’ı yönetir. [tiny_asr.py](../core/tiny_asr.py) dil paketlerinin bütünlüğünü denetler ve TinyASR için kaynak başına ayrı akış tutar. |
+| Metne çevirme | [engine.py](../core/engine.py) seçilen motoru başlatır. [whisper_mlx.py](../platforms/macos/whisper_mlx.py) macOS için MLX Whisper’ı yönetir. [tiny_asr.py](../core/tiny_asr.py) dil paketlerinin bütünlüğünü denetler ve TinyASR için kaynak başına ayrı akış tutar. |
 | Arayüz | [app.py](../app.py) PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir. [React, Mantine ve Tailwind CSS arayüzü](../ui/src/) yeni satırları ve geçici taslakları mevcut metne ekler. |
 
 **Optimize modda** ses analizi ve tanıma paralel çalışır. Yoğunlukta yalnızca en yeni taslak bekler ve kesinleşen bölümler önce işlenir. Whisper uzun konuşmalarda son 6 saniyeyi önceki taslakla ortak kelimeler üzerinden birleştirir. Eşleşme belirsizse mevcut taslak görünür kalır ve sonraki istekte bölümün tamamı yeniden işlenir. TinyASR taslaklara yalnızca yeni sesi ekler. İki motor da metni kesinleştirirken konuşma bölümünün tamamını kullanır.
