@@ -19,7 +19,7 @@ import engine as audio
 from speakers import LiveSpeakers
 
 LIB = Path.home() / 'Library/Application Support/Duyum'
-TYPES = 'Ses ve video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.aiff;*.aif;*.caf;*.mp4;*.mov;*.webm;*.mkv)'
+TYPES = 'Ses ve video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.aiff;*.aif;*.caf;*.mp4;*.mov;*.m4v;*.webm;*.mkv)'
 LANGS = ('tr','auto','en','de','es','fr','it','ru','ar','nl','ja','zh')
 
 THEMES = {'light': '#f5f6fa', 'dim': '#303440', 'dark': '#111218'}
@@ -166,6 +166,12 @@ class Bridge:
                 self._began = time.monotonic()
                 self._status = 'live'
 
+    def _file_ready(self, seconds):
+        with self._lock:
+            if not self._stop.is_set():
+                self._total = seconds
+                self._status = 'file'
+
     def _meter(self, raw):
         now = time.monotonic()
         amp = float(abs(audio.np.frombuffer(raw,'<f4')).max())
@@ -198,9 +204,7 @@ class Bridge:
             if self._stop.is_set():
                 return
             if path:
-                self._total = audio.duration(path)
-                self._status = 'file'
-                stream = audio.file_audio(path,self._stop)
+                stream = audio.file_audio(path,self._stop,self._file_ready,self._attach)
             else:
                 if speakers:
                     self._status = 'speakers'
@@ -227,9 +231,7 @@ class Bridge:
             if '--check-file' in sys.argv:
                 import traceback
                 traceback.print_exc()
-            self._error = ('FFmpeg bulunamadı. Terminal’de brew install ffmpeg komutunu çalıştırın.'
-                           if isinstance(e,FileNotFoundError) and e.filename in ('ffprobe','ffmpeg')
-                           else str(e)[:700] or 'Ses işlenemedi.')
+            self._error = str(e)[:700] or 'Ses işlenemedi.'
         finally:
             if diarizer:
                 diarizer.close()
@@ -240,7 +242,7 @@ class Bridge:
                 self._draft.clear()
                 self._rev += 1
                 cancelled = self._stop.is_set() and (path or not received)
-                if save and self._rows and not cancelled:
+                if save and self._rows and not cancelled and not (path and self._error):
                     try:
                         self._folder.mkdir(mode=0o700,parents=True,exist_ok=True)
                         target = self._folder / (self._meta['id']+'.json')

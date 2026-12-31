@@ -12,7 +12,6 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 CAPTURE = ROOT / 'DuyumCapture' if getattr(sys, 'frozen', False) else ROOT / 'work/DuyumCapture'
-os.environ['PATH'] = '/opt/homebrew/bin:/usr/local/bin:' + os.environ.get('PATH', '/usr/bin:/bin')
 os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
 MODEL = 'mlx-community/whisper-large-v3-turbo'
 RATE = 16000
@@ -102,32 +101,39 @@ class Track:
         self.frames.clear()
         self.voiced = self.quiet = 0
 
-def duration(path):
-    result = subprocess.run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-show_entries',
-                            'format=duration','-of','csv=p=0',str(path)], capture_output=True, timeout=20)
-    try:
-        seconds = float(result.stdout)
-        return seconds if 0 < seconds < 1e9 else 0
-    except ValueError:
-        return 0
-
-def file_audio(path, stop):
-    cmd = ['ffmpeg','-nostdin','-v','error','-protocol_whitelist','file,pipe','-i',str(path),'-map','0:a:0',
-           '-ac','1','-ar',str(RATE),'-f','f32le','pipe:1']
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+def file_audio(path, stop, ready, attach):
+    # DuyumCapture writes a Float64 duration followed by mono Float32 samples.
+    cmd = [str(CAPTURE), '--file', str(path)]
+    with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as proc:
+        attach(proc)
+        # Drain framework diagnostics while PCM flows, keeping only the final message.
+        errors = deque(maxlen=1)
+        reader = threading.Thread(target=errors.extend, args=(proc.stderr,), daemon=True)
+        reader.start()
         n = 0
         try:
-            while not stop.is_set():
-                raw = proc.stdout.read(4*FRAME*32)
-                if not raw:
-                    break
-                n += len(raw)//4
-                yield 'Dosya', raw, n/RATE, False
+            header = proc.stdout.read(8)
+            if len(header) == 8 and not stop.is_set():
+                ready(struct.unpack('<d', header)[0])
+                while not stop.is_set():
+                    raw = proc.stdout.read(4*FRAME*32)
+                    if not raw or stop.is_set():
+                        break
+                    if len(raw) % 4:
+                        raise RuntimeError('Dosya okunurken ses akışı kesildi.')
+                    n += len(raw)//4
+                    yield 'Dosya', raw, n/RATE, False
             if not stop.is_set() and (proc.wait() or not n):
-                raise RuntimeError('Dosyada okunabilir bir ses kanalı bulunamadı.')
+                reader.join()
+                if errors and proc.returncode == 1:
+                    raise RuntimeError(errors[-1].decode(errors='replace').strip())
+                raise RuntimeError('Dosyada okunabilir bir ses parçası bulunamadı.')
         finally:
             if proc.poll() is None:
                 proc.kill()
+            reader.join()
+            attach(None)
 
 def packets(proc, stop, ready, level, out):
     first = None

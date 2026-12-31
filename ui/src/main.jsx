@@ -290,7 +290,7 @@ function App({mode, setMode}){
           {file ? <FileAudio size={21}/> : <FileUp size={21}/>}
           <span className="min-w-0">
             <strong className="truncate block">{file?.name || 'Bir ses dosyası seçin'}</strong>
-            <small>{file ? (file.size/1048576).toFixed(2)+' MB · '+(working ? labels[state.status]+' '+time(state.seconds)+(state.total ? ' / '+time(state.total) : '') : 'Dosyayı değiştir') : 'MP3, WAV, M4A, FLAC, OGG, MP4'}</small>
+            <small>{file ? (file.size/1048576).toFixed(2)+' MB · '+(working ? labels[state.status]+' '+time(state.seconds)+(state.total ? ' / '+time(state.total) : '') : 'Dosyayı değiştir') : 'MP3, WAV, M4A, FLAC, MP4, MOV'}</small>
           </span>
         </button>
         {working && <Progress size="xs" animated={!state.total} value={state.total ? Math.min(100,state.seconds/state.total*100) : 100}/>}

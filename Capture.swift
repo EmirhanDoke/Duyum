@@ -10,26 +10,50 @@ func fail(_ message: String) -> Never {
 
 final class Resampler {
     private var converter: AVAudioConverter?
+    private let fileMode: Bool
+    init(fileMode: Bool = false) { self.fileMode = fileMode }
     let output = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!
     func convert(_ sb: CMSampleBuffer) -> Data? {
         guard let desc = sb.formatDescription else { return nil }
-              let format = AVAudioFormat(cmAudioFormatDescription: desc)
+        let format = AVAudioFormat(cmAudioFormatDescription: desc)
         guard sb.numSamples > 0, format.sampleRate > 0,
               let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sb.numSamples))
         else { return nil }
         pcm.frameLength = pcm.frameCapacity
         guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sb, at: 0, frameCount: Int32(sb.numSamples),
             into: pcm.mutableAudioBufferList) == noErr else { return nil }
+        return convert(pcm)
+    }
+
+    func convert(_ pcm: AVAudioPCMBuffer) -> Data? {
+        let format = pcm.format
         if converter?.inputFormat != format {
             converter = AVAudioConverter(from: format, to: output)
-            converter?.primeMethod = .none
+            if fileMode {
+                converter?.downmix = format.channelCount > 1
+            } else {
+                converter?.primeMethod = .none
+            }
         }
         guard let conv = converter, let resampled = AVAudioPCMBuffer(pcmFormat: output,
-               frameCapacity: AVAudioFrameCount(Double(sb.numSamples) * 16000 / format.sampleRate) + 64)
+               frameCapacity: AVAudioFrameCount(Double(pcm.frameLength) * output.sampleRate / format.sampleRate) + 64)
         else { return nil }
+        return pull(conv, resampled, pcm)
+    }
+
+    // Drain the sample-rate converter after the last file buffer.
+    func finish() -> Data? {
+        guard let conv = converter else { return Data() }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: 4096) else { return nil }
+        return pull(conv, buffer, nil)
+    }
+
+    private func pull(_ conv: AVAudioConverter, _ resampled: AVAudioPCMBuffer,
+                      _ pcm: AVAudioPCMBuffer?) -> Data? {
         var sent = false
         var error: NSError?
         let status = conv.convert(to: resampled, error: &error) { _, state in
+            guard let pcm else { state.pointee = .endOfStream; return nil }
             if sent { state.pointee = .noDataNow; return nil }
             sent = true; state.pointee = .haveData; return pcm
         }
@@ -61,6 +85,11 @@ final class Sink: NSObject, SCStreamOutput, SCStreamDelegate {
 
 @main struct Capture {
     static func main() async {
+        if CommandLine.arguments.dropFirst().first == "--file" {
+            guard CommandLine.arguments.count == 3 else { fail("Dosya yolu eksik.") }
+            await FileAudio.read(URL(fileURLWithPath: CommandLine.arguments[2]))
+            return
+        }
         let mic = CommandLine.arguments.contains("--mic")
         // A closed pipe means the desktop app exited, even while waiting for permission.
         DispatchQueue.global().async { _ = FileHandle.standardInput.readDataToEndOfFile(); exit(0) }

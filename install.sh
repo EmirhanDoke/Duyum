@@ -85,7 +85,6 @@ swift_version=$(swift --version 2>&1) || fail 'Swift çalıştırılamadı.'
 missing=()
 command -v uv >/dev/null || missing+=(uv)
 if ! command -v node >/dev/null || ! command -v npm >/dev/null; then missing+=(node); fi
-if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then missing+=(ffmpeg); fi
 if (( ${#missing[@]} )); then
     command -v brew >/dev/null || fail "Önce şu araçları kurun: ${missing[*]}. Homebrew ile: brew install ${missing[*]}"
     printf 'Eksik araçlar Homebrew ile kurulsun mu? (%s) [e/H] ' "${missing[*]}"

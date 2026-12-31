@@ -10,23 +10,7 @@ Duyum için Apple Silicon işlemcili bir Mac ve macOS 15 veya üzeri gerekir.
 
 `Duyum-<sürüm>.pkg` dosyasına çift tıklayın ve macOS Yükleyici’deki adımları izleyin. Duyum, Uygulamalar klasörüne kurulur. Bu yöntemde `install.sh` çalıştırmanız gerekmez.
 
-**FFmpeg ve ffprobe, Duyum’un .pkg dosyasına dahil değildir.** Ses veya video dosyalarını metne çevirmek için bu araçları ayrıca yükleyin. Yalnızca canlı toplantıları yazıya çevirecekseniz bu adımı atlayabilirsiniz.
-
-1. Terminal’de `brew --version` çalıştırın. Komut bulunamazsa [Homebrew kurulum kılavuzunu](https://docs.brew.sh/Installation) izleyin. Kurulum sonunda gösterilen **Next steps** adımlarını tamamlayıp Terminal’i yeniden açın.
-2. [FFmpeg’i Homebrew ile](https://formulae.brew.sh/formula/ffmpeg) yükleyin. Aynı komut `ffprobe` aracını da kurar.
-
-   ```bash
-   brew install ffmpeg
-   ```
-
-3. Her iki aracın da sürüm bilgisi gösterdiğini doğrulayın.
-
-   ```bash
-   ffmpeg -version
-   ffprobe -version
-   ```
-
-4. Duyum açıksa **⌘Q** ile kapatıp yeniden açın. **Ses dosyası** sekmesinden bir dosya seçerek deneyin.
+Canlı toplantılar ve dosya transkripsiyonu için ek bir ses aracı kurmanız gerekmez. Duyum, macOS’un yerleşik ses araçlarını kullanır.
 
 ### Kaynak koddan kurulum
 
@@ -49,7 +33,7 @@ Kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyayı ayrıca üretmek 
 
 **Enter** tuşu standart kurulumu seçer. İptal etmek için **0** girin. Menüyü atlamak için `bash install.sh --standard` veya `bash install.sh --persistent` kullanabilirsiniz. `bash install.sh --help` seçenekleri kurulum yapmadan gösterir.
 
-Betik `uv`, Node.js ve npm ile FFmpeg ve ffprobe araçlarını kontrol eder. Eksik araçlar varsa ve Homebrew kuruluysa bunları yüklemek için onay ister. Homebrew kullanmıyorsanız eksik araçları kurup betiği yeniden çalıştırın. Node.js 24 önerilir.
+Betik `uv`, Node.js ve npm kurulumlarını kontrol eder. Eksik araçlar varsa ve Homebrew kuruluysa bunları yüklemek için onay ister. Homebrew kullanmıyorsanız eksik araçları kurup betiği yeniden çalıştırın. Node.js 24 önerilir.
 
 Her iki seçenek de proje içinde Python 3.12 için bir `.venv` ortamı hazırlar, bağımlılıkları kurar ve uygulamayı derleyip imzasını doğrular. Hesabınızın **`/Applications`** klasörüne yazma yetkisi olmalıdır. Kurulum tamamlandığında Uygulamalar klasöründeki **Duyum.app** dosyasını açın.
 
@@ -97,7 +81,7 @@ Kopyala, TXT ve SRT çıktılarında kişi etiketleri korunur. Geçmişe kaydetm
 
 ## Dosya
 
-**Ses dosyası → Dosya seç → Metne çevir** yolunu izleyin. WAV, M4A, MP3, FLAC, OGG ve desteklenen video dosyalarının ilk ses kanalı işlenir. Metni kopyalayabilir, zaman damgalı TXT veya SRT olarak dışa aktarabilirsiniz. Kaynak dosya değişmez.
+**Ses dosyası → Dosya seç → Metne çevir** yolunu izleyin. WAV, M4A, MP3 ve FLAC ses dosyalarını seçebilirsiniz. MP4 ve MOV gibi videolarda ilk ses parçası işlenir. Biçim ve kodek desteği macOS sürümüne bağlıdır. Özellikle OGG, WebM ve MKV dosyaları açılamayabilir. Böyle bir durumda dosyayı WAV veya M4A olarak dışa aktarıp yeniden deneyin. Metni kopyalayabilir, zaman damgalı TXT veya SRT olarak dışa aktarabilirsiniz. Kaynak dosya değişmez.
 
 ## Veriler
 
@@ -107,7 +91,7 @@ Uygulama MLX Whisper Large v3 Turbo modelini Hugging Face önbelleğinden okur. 
 
 ## Geliştirme
 
-Uygulamayı kaynak koddan çalıştırmak için proje kökünde aşağıdaki komutları kullanın. Derleme dosyaları `work` klasöründe tutulur. Paket Python’u, React arayüzünü ve Sortformer modelini içerir. Whisper modeli ve FFmpeg ayrı kalır.
+Uygulamayı kaynak koddan çalıştırmak için proje kökünde aşağıdaki komutları kullanın. Derleme dosyaları `work` klasöründe tutulur. Paket Python’u, React arayüzünü ve Sortformer modelini içerir. Whisper modeli önbellekte yoksa ilk kullanımda indirilir.
 
 ```bash
 mkdir -p work
@@ -159,21 +143,23 @@ Canlı kullanımda Uygulamalar klasöründeki Duyum’u açın. Ekran ve sistem 
 
 ### Proje yapısı
 
-- `Capture.swift` ScreenCaptureKit ile sistem sesi ve isteğe bağlı mikrofonu alır. Görüntü çıkışı eklenmez. Her kaynağı 16 kHz mono PCM’e dönüştürür.
+- `Capture.swift` ScreenCaptureKit ile sistem sesi ve isteğe bağlı mikrofonu alır. Görüntü çıkışı eklenmez. Canlı ses ve dosyalar için ortak `AVAudioConverter` kodu sesi 16 kHz mono Float32 PCM’e dönüştürür.
+- `FileAudio.swift` ses dosyalarını `AVAudioFile`, videoların ilk ses parçasını `AVAssetReader` ile okur. Süreyi ve ardından dönüştürülen ses parçalarını bellekte Python’a aktarır.
 - `speakers.py` sistem sesini kısa parçalar halinde Swift yardımcısına aktarır ve konuşmacı değişimlerini Whisper’a iletir. Mikrofon bu modelden geçmez.
 - `Speakers/` [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/v0.18.8) ve [Sortformer v2.1](https://huggingface.co/FluidInference/diar-streaming-sortformer-coreml) kullanır. Core ML için CPU ve Neural Engine seçilmiştir. Ana programla iletişim bellek içi borulardan yapılır.
-- `engine.py` FFmpeg, Silero VAD ve MLX Whisper ile ses parçalarını işler.
+- `engine.py` Silero VAD ve MLX Whisper ile ses parçalarını işler.
 - `app.py` PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir.
 - `ui/src` React, Mantine UI ve Tailwind CSS arayüzünü içerir.
 - `vad.onnx` WhisperLiveKit ile sağlanan Silero VAD 16 kHz modelidir. [Silero VAD](https://github.com/snakers4/silero-vad) · [MLX Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) · [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo)
 
 ## Kontroller
 
-Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Samantha ve Daniel seslerini doğrudan belleğe üretir. Testler ses kaydı oluşturmaz.
+Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Samantha ve Daniel seslerini doğrudan belleğe üretir. Dosya testi için önce `bash compile.sh` çalıştırın. Bu test geçici klasörde yapay sesler üretir ve iş bitince klasörü siler.
 
 ```bash
 export PYTHONPATH=.
 .venv/bin/python tests/check.py
+.venv/bin/python tests/test_file_audio.py
 .venv/bin/python tests/test_speakers.py
 # Yalnızca kalıcı imzalama ile kurduysanız çalıştırın
 .venv/bin/python tests/test_install_macos.py

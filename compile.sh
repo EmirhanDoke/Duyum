@@ -2,7 +2,7 @@
 set -eu
 cd -P "$(dirname "$0")"
 mkdir -p work
-swiftc -parse-as-library -target arm64-apple-macosx15.0 -O -module-cache-path "$(cd work && pwd -P)/SwiftModules" Capture.swift -o work/DuyumCapture
+swiftc -parse-as-library -target arm64-apple-macosx15.0 -O -module-cache-path "$(cd work && pwd -P)/SwiftModules" Capture.swift FileAudio.swift -o work/DuyumCapture
 
 swift build --package-path Speakers -c release --product DuyumSpeakers --disable-automatic-resolution
 cp Speakers/.build/release/DuyumSpeakers work/
