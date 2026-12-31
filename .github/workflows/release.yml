@@ -129,6 +129,9 @@ jobs:
           test "$WINDOWS_COMMIT" = "$BUILT_COMMIT"
           pkg="Duyum-${GITHUB_REF_NAME#v}-macOS-arm64.pkg"
           exe="Duyum-${GITHUB_REF_NAME#v}-Windows-x64-Setup.exe"
+          # Publish checksums readable by both BSD and GNU command line tools.
+          tr -d '\r' < "$exe.sha256" > windows.sha256
+          mv windows.sha256 "$exe.sha256"
           sha256sum --check "$pkg.sha256" "$exe.sha256"
           # Do not publish an old build if the tag was moved or deleted.
           test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$BUILT_COMMIT"

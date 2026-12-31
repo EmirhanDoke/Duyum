@@ -2,7 +2,7 @@
 
 [← Duyum](../README.md) · [Kurulum ve güncelleme](#kurulum-ve-güncelleme) · [Derleme](#derleme) · [Testler](#testler) · [Sürüm yayımlama](#sürüm-yayımlama)
 
-Bu sayfada macOS derlemesi anlatılır. Windows 11 x64 için [Windows geliştirme ve kurulum rehberine](windows.md) bakın.
+Bu sayfada macOS derlemesi anlatılır. Windows x64 için [Windows geliştirme ve kurulum rehberine](windows.md) bakın.
 
 ## Kurulum ve güncelleme
 
@@ -136,12 +136,14 @@ Hız, bellek ve kelime hata oranını kendi kaydınızla ölçmek için [Türkç
    git push --atomic origin main "refs/tags/$surum"
    ```
 
-3. [Actions üzerinden](https://github.com/EmirhanDoke/Duyum/actions/workflows/release.yml) derlemeyi izleyin. Başarıyla tamamlanınca [Releases](https://github.com/EmirhanDoke/Duyum/releases) altında sürüm notları, `Duyum-<sürüm>.pkg` ve `.pkg.sha256` yayımlanır.
+3. [Actions üzerinden](https://github.com/EmirhanDoke/Duyum/actions/workflows/release.yml) derlemeyi izleyin. Başarıyla tamamlanınca [Releases](https://github.com/EmirhanDoke/Duyum/releases) altında sürüm notları, `Duyum-<sürüm>-macOS-arm64.pkg`, `Duyum-<sürüm>-Windows-x64-Setup.exe` ve iki paketin `.sha256` dosyaları yayımlanır.
 
-Yerel derlemeler varsayılan sürümü [VERSION](../VERSION) dosyasından alır. GitHub Actions sürümü etiketten alır ve dahili derleme numarasını iş akışının çalıştırma numarasına 9 ekleyerek belirler.
+Yerel derlemeler varsayılan sürümü [VERSION](../VERSION) dosyasından alır. GitHub Actions sürümü etiketten alır ve macOS için dahili derleme numarasını iş akışının çalıştırma numarasına 9 ekleyerek belirler.
 
-Derleme işi Apple Silicon macOS ortamında Python 3.12, Node.js 24, Swift ve Rust kullanır. Kilitli bağımlılıkları yükler, geçici klasörde ad-hoc imzalı uygulamayı derler ve testleri çalıştırır. Paketi açıp sürümü, imzayı, model dosyasını ve lisans bildirimlerini doğrular.
+macOS derlemesi Apple Silicon macOS ortamında Python 3.12, Node.js 24, Swift ve Rust kullanır. Kilitli bağımlılıkları yükler, geçici klasörde ad-hoc imzalı uygulamayı derler ve testleri çalıştırır. Paketi açıp sürümü, imzayı, model dosyasını ve lisans bildirimlerini doğrular.
 
-Yalnızca yayın işi depoya yazabilir. Yayından önce SHA-256 değerini ve etiketin hâlâ derlenen commit’i gösterdiğini doğrular. GitHub’ın sağladığı `GITHUB_TOKEN` yeterlidir. Yerel imza anahtarını veya kişisel erişim belirtecini paylaşmanız gerekmez.
+[Windows iş akışı](../.github/workflows/windows.yml) aynı etiketten Windows x64 kurulumunu paralel olarak üretir. Kurulum, güncelleme, arayüz, transkripsiyon ve kaldırma testlerinden sonra kurulum dosyasını ve SHA-256 özetini yayın işine aktarır.
+
+Yalnızca yayın işi depoya yazabilir. Yayından önce iki paketin SHA-256 değerlerini, aynı commit’ten derlendiklerini ve etiketin hâlâ bu commit’i gösterdiğini doğrular. GitHub’ın sağladığı `GITHUB_TOKEN` yeterlidir. Yerel imza anahtarını veya kişisel erişim belirtecini paylaşmanız gerekmez.
 
 Derleme veya testler başarısız olursa yayın durur. Geçici bir sorun için aynı iş akışını yeniden çalıştırın. Kod değiştiyse yeni bir sürüm etiketi kullanın.

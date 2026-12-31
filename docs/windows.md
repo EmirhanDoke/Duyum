@@ -1,12 +1,21 @@
-# Windows 11 x64 önizlemesi
+# Windows x64 önizlemesi
 
-Windows sürümü aynı React arayüzünü ve transkripsiyon akışını kullanır. Kaynaklar `feature/windows` dalındadır. macOS kurulum paketleri Windows bileşenlerini içermez.
+Duyum, Windows 10 ve 11 x64 için kullanıcı hesabına kurulur. Edge WebView2 Runtime ve Media Foundation gerekir. Windows N sürümlerinde Media Feature Pack gerekebilir. Otomatik testler Windows Server 2025 üzerinde çalışır. Windows 10 ve 11’de gerçek ses aygıtlarıyla doğrulama henüz tamamlanmadı.
 
-## Çalıştırma
+## Kurulum
 
-[Windows x64 iş akışında](https://github.com/EmirhanDoke/Duyum/actions/workflows/windows.yml?query=branch%3Afeature%2Fwindows) başarılı bir çalışmanın **Artifacts** bölümünden `Duyum-windows-x64` arşivini indirin. GitHub oturumu gerekir. Arşivin tamamını açıp `Duyum.exe` dosyasını çalıştırın. Yanındaki `_internal` klasörünü koruyun. Bu önizleme imzasızdır.
+1. [Windows x64 iş akışında](https://github.com/EmirhanDoke/Duyum/actions/workflows/windows.yml?query=branch%3Afeature%2Fwindows) başarılı bir çalışmayı açın. **Artifacts** bölümünden `Duyum-<sürüm>-Windows-x64-Setup.exe` dosyasını indirin. Önizleme dosyaları yedi gün saklanır ve indirmek için GitHub oturumu gerekir. Windows paketinin bulunduğu bir sürüm yayımlandığında aynı dosyayı [Releases](https://github.com/EmirhanDoke/Duyum/releases) altında da bulabilirsiniz.
+2. Açık bir toplantı varsa transkripsiyonu durdurup metni kaydedin. Duyum’u kapatın. Kurulum dosyasını normal kullanıcı olarak çalıştırın. İsterseniz masaüstü kısayolunu seçin.
+3. Başlat menüsünden **Duyum**’u açın. Uygulama `%LOCALAPPDATA%\Programs\Duyum` klasörüne kurulur. Python, Rust veya Inno Setup’ı ayrıca yüklemeniz gerekmez.
 
-Windows 11 x64, Edge WebView2 Runtime ve Media Foundation gerekir. Windows N sürümlerinde Media Feature Pack gerekebilir.
+> [!IMPORTANT]
+> Kurulum dosyası imzasızdır. Windows SmartScreen uyarı gösterebilir. Dosyanın kaynağını doğrulayın. PowerShell’de indirme klasöründe `Get-FileHash .\Duyum-<sürüm>-Windows-x64-Setup.exe -Algorithm SHA256` çalıştırırken gerçek dosya adını kullanın. Sonucu Actions’taki SHA-256 değeri veya sürümdeki `.exe.sha256` dosyasıyla karşılaştırın. Değerler farklıysa dosyayı çalıştırmayın.
+
+## Güncelleme ve kaldırma
+
+Güncellemek için Duyum’u kapatıp yeni kurulum dosyasını çalıştırın. Aynı kullanıcı hesabındaki kurulum güncellenir. Kaldırmak için **Ayarlar → Uygulamalar** altında **Duyum**’u seçin. Kaldırma işlemi geçmişinizi, tercihlerinizi ve model önbelleğinizi korur.
+
+**Önceki ZIP sürümünden geçiş** için eski uygulamayı kapatın, kurulumu tamamlayın ve Başlat menüsündeki kısayoldan açın. Eski taşınabilir klasör otomatik silinmez. Yeni kurulum mevcut kullanıcı ayarlarınızı kullanır. `Python.Runtime.Loader.Initialize` hatasını veren ZIP’ten DLL kopyalamanız gerekmez. Kurulum programı bağımlılıkları kendi paketinden yükler.
 
 ## Toplantı ve dosya
 
@@ -20,7 +29,7 @@ Modelleri Ayarlar’dan veya ilk kullanımda indirin. İndirme tamamlanınca çe
 
 ## Kaynaktan derleme
 
-PowerShell 7.4+, Git, Node.js 24, uv, Rust (x86_64-pc-windows-msvc), Visual Studio C++ Build Tools ve Windows SDK gerekir. Proje kökünde PowerShell ile çalıştırın.
+PowerShell 7.4+, Git, Node.js 24, uv, Rust (x86_64-pc-windows-msvc), Visual Studio C++ Build Tools ve Windows SDK gerekir. Kurulum dosyası üretmek için Türkçe dil dosyasını da içeren [Inno Setup](https://jrsoftware.org/inno-setup/downloads) 6.5 veya üzerini kurun. Derleyici standart bir konumda değilse `ISCC.exe` dizinini PATH’e ekleyin. Proje kökünde PowerShell ile çalıştırın.
 
 ```powershell
 git switch feature/windows
@@ -29,11 +38,19 @@ git switch feature/windows
 
 Betik Python 3.12 ortamını kurar, arayüzü ve yerel yardımcıları derler, uygulamayı açar. Yalnızca geliştirme ortamını hazırlamak için `.\install.ps1 -NoLaunch` kullanın. Taşınabilir uygulama için `.\package.ps1` çalıştırın. Çıktı `work\dist\Duyum\` klasöründe oluşur. Kurulum sırasında tanıma modeli indirilmez.
 
+[build-setup.ps1](../build-setup.ps1) uygulamayı derleyip [Inno Setup betiği](../platforms/windows/Duyum.iss) ile kurulum dosyasını oluşturur.
+
+~~~powershell
+.\build-setup.ps1
+~~~
+
+`.\package.ps1` ile üretilmiş güncel bir uygulamanız varsa `.\build-setup.ps1 -Prepared` ile yalnızca paketleyebilirsiniz. Çıktılar `work\dist\` altında `Duyum-<sürüm>-Windows-x64-Setup.exe` ve `.exe.sha256` dosyalarıdır. Yerelde `VERSION`, etiketli derlemede `vX.Y.Z` etiketi kullanılır. Paketleme sırasında kaynak ağacındaki `VERSION` değişmez.
+
 Ortak Python bileşenleri `core/`, platforma özel kod ve paket tanımları `platforms/windows/` ve `platforms/macos/`, ortak arayüz `ui/` altındadır.
 
 ## Doğrulama
 
-Windows CI, Windows Server 2025 x64 üzerinde çalışır. Birim testlerinin yanında paketlenmiş WebView2 penceresini, React ile Python arasındaki bağlantıyı ve her iki motorun aynı ses dosyasını çevrimdışı işleyebildiğini sınar. Konuşmacı testi tek konuşmacılı bir örnek kullanır.
+Windows CI, Windows Server 2025 x64 üzerinde çalışır. Kurulum testi, geçici bir önceki sürümü kurup günceller. Kısayolları ve kayıtlı uygulama sürümünü doğrular. Sonra kurulu uygulamanın WebView2 penceresini, React ile Python arasındaki bağlantıyı ve her iki motorun aynı ses dosyasını çevrimdışı işleyebildiğini sınar. Konuşmacı testi tek konuşmacılı bir örnek kullanır. Son adımda uygulama kaldırılır ve kullanıcı dosyalarının korunduğu kontrol edilir.
 
 Geliştirme ortamında donanım gerektirmeyen testleri proje kökünde çalıştırabilirsiniz.
 

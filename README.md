@@ -24,17 +24,23 @@
   </picture>
 </p>
 
-**Apple Silicon · macOS 15 ve üzeri** &nbsp; · &nbsp; [Windows 11 x64 önizlemesi](docs/windows.md) &nbsp; · &nbsp; Türkçe ve İngilizce arayüz &nbsp; · &nbsp; [MIT lisansı](LICENSE)
+**Apple Silicon · macOS 15 ve üzeri** &nbsp; · &nbsp; [Windows x64 önizlemesi](docs/windows.md) &nbsp; · &nbsp; Türkçe ve İngilizce arayüz &nbsp; · &nbsp; [MIT lisansı](LICENSE)
 
 Duyum, Zoom ve Google Meet görüşmelerinde diğer katılımcıların sesini mikrofonunuzdan ayrı işler. Kimin ne zaman konuştuğunu toplantı sırasında görebilir, daha sonra **Geçmiş**’ten konuşmayı açıp PDF olarak paylaşabilirsiniz.
 
 ## Kurulum
 
-**Windows 11 x64** için [taşınabilir sürüm ve kaynak koddan kurulum rehberini](docs/windows.md) izleyin. Windows’ta varsayılan motor TinyASR’dır. Otomatik dil algılama için Ayarlar’dan whisper.cpp’yi seçebilirsiniz.
+### Windows 10 ve 11 x64 · Önizleme
+
+1. [Windows derlemelerinden](https://github.com/EmirhanDoke/Duyum/actions/workflows/windows.yml?query=branch%3Afeature%2Fwindows) başarılı bir çalışmayı açın. **Artifacts** bölümündeki `Duyum-<sürüm>-Windows-x64-Setup.exe` dosyasını indirin. Etiketli sürümlerde Windows paketi [Releases](https://github.com/EmirhanDoke/Duyum/releases) altında da sunulur.
+2. Duyum’u kapatıp kurulum dosyasını çalıştırın. Yönetici izni gerekmez. Masaüstü kısayolu isteğe bağlıdır.
+3. Başlat menüsünden **Duyum**’u açın. Varsayılan motor TinyASR’dır. Otomatik dil algılama için Ayarlar’dan whisper.cpp’yi seçebilirsiniz.
+
+Windows paketi imzasızdır. İndirdiğiniz dosyanın kaynağını kontrol edin. [Windows rehberi](docs/windows.md) dosya doğrulama, ZIP sürümünden geçiş, güncelleme ve kaldırma adımlarını açıklar.
 
 ### macOS 15 ve üzeri
 
-1. [Son sürümün](https://github.com/EmirhanDoke/Duyum/releases/latest) **Assets** bölümünden `Duyum-<sürüm>.pkg` dosyasını indirin.
+1. [Son sürümün](https://github.com/EmirhanDoke/Duyum/releases/latest) **Assets** bölümünden `Duyum-<sürüm>-macOS-arm64.pkg` (eski sürümlerde `Duyum-<sürüm>.pkg`) dosyasını indirin.
 2. Paketi çift tıklayıp yükleyicinin adımlarını izleyin. **Uygulamalar → Duyum**’u açın. Python, Rust veya FFmpeg kurmanız gerekmez.
 3. Sol üstteki düğmeyle menüyü açın. **Ayarlar → Konuşma tanıma motoru** bölümünde bir [model seçin](#modeller) ve **İndir**’e basın.
 
@@ -195,6 +201,7 @@ Geçmişe eklemeden çalışmak için oturuma başlamadan önce **Ayarlar → Ge
 | --- | --- |
 | `.\install.ps1` | Windows geliştirme ortamını hazırlar ve uygulamayı açar. |
 | `.\package.ps1` | Windows için taşınabilir uygulamayı derler. |
+| `.\build-setup.ps1` | Windows uygulamasını derler ve Inno Setup ile kurulum dosyasını ve SHA-256 özetini oluşturur. |
 | `bash install.sh` | Bağımlılıkları kurar, imzalama seçeneğini sorar ve Duyum’u yükler veya günceller. |
 | `bash package.sh` | Hazır geliştirme ortamında uygulamayı yeniden derler, mevcut yerel sertifikayla imzalar ve `/Applications/Duyum.app` kopyasını günceller. |
 | `bash build-pkg.sh` | Kurulu uygulamadan `work/dist/` altında ayrı bir `.pkg` üretir. |
