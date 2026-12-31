@@ -1,0 +1,188 @@
+"""Local speech pipeline. Audio exists only in short in-memory buffers."""
+from collections import deque
+from pathlib import Path
+from functools import lru_cache
+import os
+import queue
+import struct
+import subprocess
+import sys
+import threading
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent
+CAPTURE = ROOT / 'DuyumCapture' if getattr(sys, 'frozen', False) else ROOT / 'work/DuyumCapture'
+os.environ['PATH'] = '/opt/homebrew/bin:/usr/local/bin:' + os.environ.get('PATH', '/usr/bin:/bin')
+os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
+MODEL = 'mlx-community/whisper-large-v3-turbo'
+RATE = 16000
+FRAME = 512
+
+def model_dir():
+    cache = Path(os.getenv('HF_HUB_CACHE', Path(os.getenv('HF_HOME', Path.home()/'.cache/huggingface'))/'hub'))
+    snapshots = cache / ('models--' + MODEL.replace('/', '--')) / 'snapshots'
+    for path in sorted(snapshots.glob('*')):
+        if (path/'config.json').is_file() and (path/'weights.safetensors').is_file():
+            return str(path)
+    return None
+
+@lru_cache
+def vad_model():
+    import onnxruntime as ort
+    cfg = ort.SessionOptions()
+    cfg.intra_op_num_threads = cfg.inter_op_num_threads = 1
+    return ort.InferenceSession(str(ROOT/'vad.onnx'), cfg, providers=['CPUExecutionProvider'])
+
+def load_engine():
+    import mlx.core as mx
+    from mlx_whisper.transcribe import ModelHolder
+    location = model_dir()
+    if not location:
+        from huggingface_hub import snapshot_download
+        location = snapshot_download(MODEL, allow_patterns=['config.json','weights.safetensors'])
+    ModelHolder.get_model(location, mx.float16)
+    vad_model()
+    return location
+
+def decode(audio, location, lang):
+    from mlx_whisper import transcribe
+    result = transcribe(audio, path_or_hf_repo=location, language=None if lang == 'auto' else lang,
+                        temperature=0., condition_on_previous_text=False, verbose=None)
+    return ' '.join(s['text'].strip() for s in result['segments']
+                    if s.get('compression_ratio', 0) < 2.7 and s.get('avg_logprob', 0) > -1.35).strip()
+
+class Track:
+    """One recurrent Silero state per source. Replace previews until a pause commits text."""
+    def __init__(self, send, live):
+        self.send, self.live = send, live
+        self.state = np.zeros((2, 1, 128), np.float32)
+        self.ctx = np.zeros(64, np.float32)
+        self.frames = []
+        self.pre = deque(maxlen=8)
+        self.rest = b''
+        self.quiet = self.voiced = 0
+        self.start = self.last = self.end = 0.
+
+    def feed(self, raw, end, preview=True):
+        raw = self.rest + raw
+        count = len(raw) // (4 * FRAME)
+        self.rest = raw[count * 4 * FRAME:]
+        samples = np.frombuffer(raw, '<f4')
+        t = end - len(samples)/RATE
+        for i in range(count):
+            x = samples[i*FRAME:(i+1)*FRAME]
+            t += FRAME/RATE
+            data = np.concatenate((self.ctx, x))[None,:]
+            prob, self.state = vad_model().run(None, {'input':data, 'state':self.state, 'sr':np.array(RATE, np.int64)})
+            self.ctx = x[-64:].copy()
+            voice = prob.item() > (.33 if self.frames else .52)
+            if not self.frames:
+                self.pre.append(x.copy())
+                if not voice:
+                    continue
+                self.frames = list(self.pre)
+                self.pre.clear()
+                self.start = max(0, t-len(self.frames)*FRAME/RATE)
+                self.last = self.start
+            else:
+                self.frames.append(x.copy())
+            self.end = t
+            self.voiced += int(voice)
+            self.quiet = 0 if voice else self.quiet + 1
+            n = len(self.frames)
+            if self.quiet >= (19 if self.live else 32) or (n > 350 and self.quiet >= 5) or n >= 715:
+                self.flush()
+            elif self.live and preview and self.voiced >= 7 and t-self.last >= 2.1:
+                self.send(np.concatenate(self.frames), self.start, self.end, False)
+                self.last = t
+
+    def flush(self):
+        if self.voiced >= 5:
+            self.send(np.concatenate(self.frames), self.start, self.end, True)
+        self.frames.clear()
+        self.voiced = self.quiet = 0
+
+def duration(path):
+    result = subprocess.run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-show_entries',
+                            'format=duration','-of','csv=p=0',str(path)], capture_output=True, timeout=20)
+    try:
+        seconds = float(result.stdout)
+        return seconds if 0 < seconds < 1e9 else 0
+    except ValueError:
+        return 0
+
+def file_audio(path, stop):
+    cmd = ['ffmpeg','-nostdin','-v','error','-protocol_whitelist','file,pipe','-i',str(path),'-map','0:a:0',
+           '-ac','1','-ar',str(RATE),'-f','f32le','pipe:1']
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+        n = 0
+        try:
+            while not stop.is_set():
+                raw = proc.stdout.read(4*FRAME*32)
+                if not raw:
+                    break
+                n += len(raw)//4
+                yield 'Dosya', raw, n/RATE, False
+            if not stop.is_set() and (proc.wait() or not n):
+                raise RuntimeError('Dosyada okunabilir bir ses kanalı bulunamadı.')
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+def packets(proc, stop, ready, level, out):
+    first = None
+    try:
+        while not stop.is_set():
+            header = proc.stdout.read(16)
+            if len(header) != 16:
+                if stop.is_set():
+                    break
+                raise RuntimeError(proc.stderr.read().decode(errors='replace')[:600] or 'Ses bağlantısı kesildi.')
+            src, n, ms = struct.unpack('<IIQ', header)
+            if n == 0:
+                ready()
+                continue
+            if n > RATE * 3 or src > 1:
+                raise RuntimeError('Geçersiz ses paketi.')
+            buf = proc.stdout.read(4*n)
+            if len(buf) != 4*n:
+                if stop.is_set():
+                    break
+                raise RuntimeError('Ses bağlantısı kesildi.')
+            if first is None:
+                first = ms - round(n*1000/RATE)
+                ready()
+            level(buf)
+            out.put_nowait(('Mikrofon' if src else 'Sistem', buf, (ms-first)/1000))
+    except queue.Full:
+        out.put(RuntimeError('Ses işleme kuyruğu doldu. Diğer yoğun uygulamaları kapatıp tekrar deneyin.'))
+    except Exception as e:
+        out.put(e)
+    finally:
+        out.put(None)
+
+def live_audio(mic, stop, ready, level, attach):
+    out = queue.Queue(6000)
+    with subprocess.Popen([str(CAPTURE)] + (['--mic'] if mic else []),
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        attach(proc)
+        reader = threading.Thread(target=packets, args=(proc, stop, ready, level, out), daemon=True)
+        reader.start()
+        try:
+            while True:
+                if stop.is_set() and proc.poll() is None:
+                    proc.terminate()
+                try:
+                    packet = out.get(timeout=.1)
+                except queue.Empty:
+                    continue
+                if packet is None:
+                    break
+                if isinstance(packet, Exception):
+                    raise packet
+                yield *packet, out.qsize() < 65 and not stop.is_set()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            reader.join(timeout=1)
+            attach(None)

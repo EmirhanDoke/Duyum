@@ -1,0 +1,97 @@
+import Foundation
+import ScreenCaptureKit
+import AVFoundation
+
+// Each packet has source, number of Float32 samples and wall-clock time in ms.
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+    exit(1)
+}
+
+final class Resampler {
+    private var converter: AVAudioConverter?
+    let output = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!
+    func convert(_ sb: CMSampleBuffer) -> Data? {
+        guard let desc = sb.formatDescription else { return nil }
+              let format = AVAudioFormat(cmAudioFormatDescription: desc)
+        guard sb.numSamples > 0, format.sampleRate > 0,
+              let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sb.numSamples))
+        else { return nil }
+        pcm.frameLength = pcm.frameCapacity
+        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sb, at: 0, frameCount: Int32(sb.numSamples),
+            into: pcm.mutableAudioBufferList) == noErr else { return nil }
+        if converter?.inputFormat != format {
+            converter = AVAudioConverter(from: format, to: output)
+            converter?.primeMethod = .none
+        }
+        guard let conv = converter, let resampled = AVAudioPCMBuffer(pcmFormat: output,
+               frameCapacity: AVAudioFrameCount(Double(sb.numSamples) * 16000 / format.sampleRate) + 64)
+        else { return nil }
+        var sent = false
+        var error: NSError?
+        let status = conv.convert(to: resampled, error: &error) { _, state in
+            if sent { state.pointee = .noDataNow; return nil }
+            sent = true; state.pointee = .haveData; return pcm
+        }
+        guard status != .error, let samples = resampled.floatChannelData?[0] else { return nil }
+        return Data(bytes: samples, count: Int(resampled.frameLength) * 4)
+    }
+}
+
+final class Sink: NSObject, SCStreamOutput, SCStreamDelegate {
+    private let system = Resampler(), microphone = Resampler()
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        fail("Ses akışı kesildi. " + error.localizedDescription)
+    }
+    func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard sb.isValid, sb.numSamples > 0, type == .audio || type == .microphone else { return }
+        let mic = type == .microphone
+        guard let pcm = (mic ? microphone : system).convert(sb) else {
+            fail("Ses biçimi dönüştürülemedi. Mac’in ses çıkışını kontrol edin.")
+        }
+        if pcm.isEmpty { return }
+        let header: [UInt32] = [mic ? 1 : 0, UInt32(pcm.count / 4)]
+        let now = UInt64(DispatchTime.now().uptimeNanoseconds / 1000000)
+        var packet = header.withUnsafeBytes { Data($0) }
+        withUnsafeBytes(of: now) { packet.append(contentsOf: $0) }
+        packet.append(pcm)
+        FileHandle.standardOutput.write(packet)
+    }
+}
+
+@main struct Capture {
+    static func main() async {
+        let mic = CommandLine.arguments.contains("--mic")
+        // A closed pipe means the desktop app exited, even while waiting for permission.
+        DispatchQueue.global().async { _ = FileHandle.standardInput.readDataToEndOfFile(); exit(0) }
+        if mic && AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
+            guard await AVCaptureDevice.requestAccess(for: .audio) else {
+                fail("Mikrofon erişimi kapalı. Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon bölümünden izin verin veya mikrofonu kapatın.")
+            }
+        }
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let display = content.displays.first else { fail("Bağlı ekran bulunamadı.") }
+            let filter = SCContentFilter(display: display, excludingWindows: [])
+            let config = SCStreamConfiguration()
+            config.capturesAudio = true
+            config.excludesCurrentProcessAudio = true
+            config.sampleRate = 48000
+            config.channelCount = 2
+            config.captureMicrophone = mic
+            config.width = 2; config.height = 2
+            config.minimumFrameInterval = CMTime(seconds: 1, preferredTimescale: 1)
+            let sink = Sink()
+            let queue = DispatchQueue(label: "local.duyum.audio")
+            let stream = SCStream(filter: filter, configuration: config, delegate: sink)
+            try stream.addStreamOutput(sink, type: .audio, sampleHandlerQueue: queue)
+            if mic { try stream.addStreamOutput(sink, type: .microphone, sampleHandlerQueue: queue) }
+            try await stream.startCapture()
+            // Ready marker. No screen/video output is registered.
+            queue.sync { FileHandle.standardOutput.write(Data(repeating: 0, count: 16)) }
+            while true { try await Task.sleep(nanoseconds: 10_000_000_000); withExtendedLifetime((sink, stream)) {} }
+        } catch {
+            fail("Sistem sesi alınamadı. Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünden izin verip uygulamayı yeniden açın. " + error.localizedDescription)
+        }
+    }
+}
