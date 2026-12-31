@@ -47,6 +47,7 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
 .nav:not(:disabled):hover,.menuToggle:hover,.themeButton:hover,.hist:hover,.choose:not(:disabled):hover { background:var(--hover); color:var(--ink) }
 .nav[aria-current],.nav[aria-current]:hover { background:var(--selected); color:var(--violet); font-weight:600 }
 .navBottom { margin-top:auto; padding-top:20px }
+.appVersion { margin:10px 13px 0; padding-top:12px; border-top:1px solid var(--line); font-size:12px; font-variant-numeric:tabular-nums }
 .menuToggle,.themeButton { flex:none; width:var(--control); justify-content:center }
 .dismiss { position:absolute; top:20px; right:10px }
 
@@ -178,6 +179,8 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
   .toolbar,.brand { min-height:54px }
   .toolbar.live { padding-block:8px; row-gap:6px }
   .navBottom { padding-top:6px }
+  #navigation { padding-bottom:6px }
+  .appVersion { margin-top:4px; padding-top:5px }
   .dismiss { top:9px }
   .actions { padding-block:4px }
   .fileBox { margin-bottom:6px }
@@ -191,6 +194,7 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
   .mantine-Modal-content { max-height:calc(100vh - 20px) }
 }
 @media(max-height:370px) {
+  .nav { min-height:33px; margin-block:1px }
   .empty p,.mantine-Alert-root ~ .transcript .waveform { display:none }
 }
 @media(prefers-reduced-motion:reduce) {

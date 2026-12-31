@@ -1,6 +1,18 @@
 # Duyum
 
-Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çeviren Türkçe arayüzlü bir uygulamadır. MLX Whisper konuşmayı metne dönüştürür. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
+Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çevirir. Arayüzü Türkçe veya İngilizce kullanabilirsiniz. MLX Whisper konuşmayı metne dönüştürür. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
+
+## Ekran görüntüleri
+
+Duyum, her satırın başında konuşmanın başladığı zamanı gösterir. **Kişileri ayır** açıkken toplantıdaki konuşmacılar numaralandırılır ve mikrofon kanalı **Sen** etiketiyle görünür.
+
+![Açık temada Türkçe canlı toplantı, Kişi 1 ve Sen etiketli konuşmalar ve zaman damgaları](docs/screenshots/live-tr.png)
+
+| İngilizce arayüzde canlı toplantı | Ses dosyasını yazıya çevirme ve dışa aktarma |
+| :---: | :---: |
+| [![Karanlık temada Speaker 1, Speaker 2 ve You etiketli İngilizce transkript](docs/screenshots/live-en.png)](docs/screenshots/live-en.png) | [![Hafif karanlık temada ses dosyası transkripti ve PDF, RTF, TXT, SRT seçenekleri](docs/screenshots/audio-file.png)](docs/screenshots/audio-file.png) |
+
+Ekran görüntüleri doğrudan Duyum’dan alındı. Uygulama, örnek transkriptleri yapay seslerle okunan metinlerden üretti.
 
 ## Lisans
 
@@ -69,10 +81,11 @@ ZIP ile kurduysanız güncel arşivi açıp yeni klasörde `bash install.sh` ça
 
 Kurulumdan sonra Duyum’u açmak için Terminal veya tarayıcı gerekmez. Kaynak koddan kurulumda her iki imzalama seçeneği de yerel imza kullanır. Paket için Apple noter onayı alınmamıştır.
 
-Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir.
+Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir. Sol menünün en altında kurulu sürüm numarası görünür.
 
 Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil ve ses kaynağı ikinci sıraya geçer.
 
+- **Arayüz dili** varsayılan olarak Türkçedir. İngilizceye geçmek için **Ayarlar → Arayüz dili → English**, Türkçeye dönmek için **Settings → Interface language → Türkçe** seçin. Seçim hemen uygulanır ve sonraki açılışta korunur. Konuşma dili ve transkript metni değişmez. Kopyalanan veya dışa aktarılan metindeki konuşmacı etiketleri arayüz dilini izler.
 - **Tema** seçmek için sol alttaki simgeyi veya **Ayarlar → Görünüm** bölümünü kullanın. Açık, Hafif karanlık ve Karanlık seçeneklerinden son seçiminiz bir sonraki açılışta korunur.
 - **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz. MLX’in yeniden kullanmak üzere tuttuğu boş bellek için 512 MiB önbellek sınırı uygulanır. Toplam kullanım modelin ağırlıklarını ve işlem sırasında gereken belleği de içerir. Oturum bitince boş önbellek temizlenir. Whisper modeli sonraki oturum için bellekte kalır.
 - **Geçmiş → Klasörü aç** düğmesi, transkriptlerin kaydedildiği `~/Library/Application Support/Duyum/` klasörünü Finder’da açar.
@@ -100,11 +113,24 @@ Bu süreler taslakların hazırlanma aralığıdır. İlk metnin ekranda görün
 
 Core ML ilk kullanımda modeli hazırlarken biraz bekleyebilirsiniz. Ses alımı başladığında geçen süre sayacı ilerler. Ayrıştırıcı yüklenemezse bir uyarı görünür ve transkripsiyon Sistem etiketiyle sürer. Duyum konuşmacıyı güvenle ayıramadığında satırda **Sistem** etiketi kalabilir. Çok kısa yanıtlar, üst üste konuşma, dörtten fazla uzak konuşmacı ve hoparlör yankısı yanlış etiketlere yol açabilir. Aynı anda konuşanlardan baskın olan kişi tercih edilir. Konuşmacı değişiminin doğrulanması metne kısa bir gecikme ekler.
 
-Kopyala, TXT ve SRT çıktılarında kişi etiketleri korunur. Geçmişe kaydetme açıksa yalnızca kesinleşmiş metin, etiketler, zamanlar ve oturum bilgileri kaydedilir. Ses veya kişisel ses profili dosyası oluşturulmaz. Duyum toplantı bitince Swift yardımcı sürecini kapatır.
+Metni kopyaladığınızda veya dışa aktardığınızda kişi etiketleri korunur. Geçmişe kaydetme açıksa yalnızca kesinleşmiş metin, etiketler, zamanlar ve oturum bilgileri kaydedilir. Ses veya kişisel ses profili dosyası oluşturulmaz. Duyum toplantı bitince Swift yardımcı sürecini kapatır.
 
 ## Dosya
 
-**Ses dosyası → Dosya seç → Metne çevir** yolunu izleyin. WAV, M4A, MP3 ve FLAC ses dosyalarını seçebilirsiniz. MP4 ve MOV gibi videolarda ilk ses parçası işlenir. Biçim ve kodek desteği macOS sürümüne bağlıdır. Özellikle OGG, WebM ve MKV dosyaları açılamayabilir. Böyle bir durumda dosyayı WAV veya M4A olarak dışa aktarıp yeniden deneyin. Metni kopyalayabilir, zaman damgalı TXT veya SRT olarak dışa aktarabilirsiniz. Kaynak dosya değişmez.
+**Ses dosyası → Dosya seç → Metne çevir** yolunu izleyin. WAV, M4A, MP3 ve FLAC ses dosyalarını seçebilirsiniz. MP4 ve MOV gibi videolarda ilk ses parçası işlenir. Biçim ve kodek desteği macOS sürümüne bağlıdır. Özellikle OGG, WebM ve MKV dosyaları açılamayabilir. Böyle bir durumda dosyayı WAV veya M4A olarak dışa aktarıp yeniden deneyin. Kaynak dosya değişmez.
+
+## Dışa aktarma
+
+Canlı toplantıda, ses dosyası ekranında veya **Geçmiş** üzerinden açtığınız bir transkriptte sağ alttaki **Dışa aktar** menüsünü kullanın. Canlı oturum sürerken yalnızca kesinleşmiş satırlar aktarılır.
+
+| Biçim | İçerik |
+| --- | --- |
+| **PDF** | Yazdırmak veya paylaşmak için sayfa numaralı A4 belge |
+| **Zengin metin (RTF)** | TextEdit veya Word ile düzenlenebilen biçimlendirilmiş metin |
+| **TXT** | Zaman damgalı düz metin |
+| **SRT** | Başlangıç ve bitiş zamanlarını içeren altyazı |
+
+PDF ve RTF belgelerinde metin 11 puntodur. Konuşmalar arasında boşluk bırakılır. Zaman damgaları gri, konuşmacı etiketleri kalın ve her kişi için farklı renktedir.
 
 ## Veriler
 
@@ -150,7 +176,7 @@ Derleme veya imza doğrulaması başarısız olursa kurulu sürüm korunur. Gün
 
 ### GitHub Actions ile sürüm yayımlama
 
-[Release iş akışı](.github/workflows/release.yml), GitHub’a yeni bir `vX.Y.Z` etiketi gönderildiğinde çalışır. Örneğin `v1.5.2` etiketi uygulama sürümünü `1.5.2` olarak ayarlar. `Duyum.spec` içinde elle sürüm değiştirmeniz gerekmez. Her bölüm başında gereksiz sıfır olmayan bir tam sayı olmalıdır. Normal dal gönderimleri ve `v1.5.2-beta.1` gibi ön sürüm etiketleri yayın başlatmaz.
+[Release iş akışı](.github/workflows/release.yml), GitHub’a yeni bir `vX.Y.Z` etiketi gönderildiğinde çalışır. Örneğin `v1.5.2` etiketi uygulama sürümünü `1.5.2` olarak ayarlar. Yerel derlemeler varsayılan sürümü `VERSION` dosyasından alır. GitHub Actions bu değeri etiketle değiştirir. Her bölüm başında gereksiz sıfır olmayan bir tam sayı olmalıdır. Normal dal gönderimleri ve `v1.5.2-beta.1` gibi ön sürüm etiketleri yayın başlatmaz.
 
 1. Depoda GitHub Actions’ın etkin olduğundan ve iş akışlarının sürüm yayımlamasına izin verildiğinden emin olun. Etiketleyeceğiniz commit’in iş akışı dosyasını içerdiğini kontrol edin.
 2. Yayımlamak istediğiniz commit’i `main` dalına gönderin. Aşağıdaki örnekte `v1.5.2` yerine yeni ve kullanılmamış bir etiket seçin.

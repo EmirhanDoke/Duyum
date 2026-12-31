@@ -3,6 +3,7 @@ if __name__ == '__main__':
     freeze_support()
 
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from contextlib import closing
 from functools import partial
@@ -18,6 +19,7 @@ import uuid
 import webview
 import engine as audio
 from speakers import LiveSpeakers
+from ui_messages import message, source
 
 LIB = Path.home() / 'Library/Application Support/Duyum'
 TYPES = 'Ses ve video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.aiff;*.aif;*.caf;*.mp4;*.mov;*.m4v;*.webm;*.mkv)'
@@ -50,19 +52,30 @@ def _memory_bytes():
     return total
 
 
+def app_version():
+    if getattr(sys, 'frozen', False):
+        from Foundation import NSBundle
+        return NSBundle.mainBundle().objectForInfoDictionaryKey_('CFBundleShortVersionString')
+    return os.environ.get('DUYUM_VERSION') or (audio.ROOT / 'VERSION').read_text().strip()
+
+
 def stamp(seconds, subtitle=False):
     t, ms = divmod(max(0,round(seconds * 1000)),1000)
     h,t = divmod(t,3600)
     return f'{h:02}:{t//60:02}:{t%60:02}' + (f',{ms:03}' if subtitle else '')
 
-def subtitle(row):
+def subtitle(row, language='tr'):
     label = row['src']
-    return (label + ' · ' if label == 'Sen' or label.startswith('Kişi ') else '') + row['text']
+    return (source(label, language) + ' · ' if label == 'Sen' or label.startswith('Kişi ') else '') + row['text']
 
-def render(rows, fmt):
+def render(rows, fmt, language='tr'):
+    if fmt in ('pdf', 'rtf'):
+        from rich_export import rich_export
+        entries = ((r['src'], stamp(r['start']), r['text']) for r in rows)
+        return rich_export(entries, fmt, language)
     if fmt == 'srt':
-        return '\n\n'.join(f"{i}\n{stamp(r['start'],True)} --> {stamp(r['end'],True)}\n{subtitle(r)}" for i,r in enumerate(rows,1))+'\n'
-    return '\n'.join(f"[{stamp(r['start'])}] {r['src']} · {r['text']}" for r in rows)
+        return '\n\n'.join(f"{i}\n{stamp(r['start'],True)} --> {stamp(r['end'],True)}\n{subtitle(r, language)}" for i,r in enumerate(rows,1))+'\n'
+    return '\n'.join(f"[{stamp(r['start'])}] {source(r['src'], language)} · {r['text']}" for r in rows)
 
 def chosen(value):
     return value if isinstance(value,str) else str(value[0])
@@ -70,6 +83,11 @@ def chosen(value):
 class Bridge:
     def __init__(self, folder=LIB):
         self._folder = folder
+        try:
+            saved = (folder / '.ui-language').read_text().strip()
+        except (OSError, UnicodeError):
+            saved = None
+        self._ui_language = 'en' if saved == 'en' else 'tr'
         self._lock = threading.RLock()
         self._file = None
         self._window = None
@@ -86,6 +104,31 @@ class Bridge:
         self._thread = None
         self._capture = None
 
+    def _text(self, text):
+        return message(text, self._ui_language)
+
+    def _localization(self):
+        if self._ui_language == 'en':
+            return {'global.saveFile': 'Export', 'global.quit': 'Quit Duyum', 'global.cancel': 'Cancel'}
+        return {'global.saveFile': 'Dışa aktar', 'global.quit': 'Duyum’dan çık', 'global.cancel': 'Vazgeç'}
+
+    def set_ui_language(self, language):
+        if language not in ('tr', 'en'):
+            raise ValueError(self._text('Geçersiz arayüz dili.'))
+        with self._lock:
+            self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            (self._folder / '.ui-language').write_text(language)
+            self._ui_language = language
+            if self._window:
+                self._window.localization.update(self._localization())
+            return self._messages()
+
+    def _html(self):
+        html = (audio.ROOT / 'ui/dist/index.html').read_text()
+        attrs = f'lang="{self._ui_language}" data-theme="{self._theme()}" data-live-mode="{self._live_mode()}"'
+        attrs += f' data-version="{escape(app_version())}"'
+        return html.replace('<html lang="tr"', f'<html {attrs}', 1)
+
     def memory_bytes(self):
         return _memory_bytes()
 
@@ -99,10 +142,10 @@ class Bridge:
 
     def set_live_mode(self, mode):
         if mode not in ('standard', 'optimized'):
-            raise ValueError('Geçersiz çalışma modu.')
+            raise ValueError(self._text('Geçersiz çalışma modu.'))
         with self._lock:
             if self._busy:
-                raise ValueError('Modu değiştirmek için önce oturumu durdurun.')
+                raise ValueError(self._text('Modu değiştirmek için önce oturumu durdurun.'))
             self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             (self._folder / '.live-mode').write_text(mode)
 
@@ -131,7 +174,7 @@ class Bridge:
 
     def set_theme(self, name):
         if name not in THEMES:
-            raise ValueError('Geçersiz tema.')
+            raise ValueError(self._text('Geçersiz tema.'))
         self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         (self._folder / '.theme').write_text(name)
         self._window_theme(name)
@@ -141,12 +184,13 @@ class Bridge:
             self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             subprocess.run(['/usr/bin/open', self._folder], check=True)
         except (OSError, subprocess.CalledProcessError) as exc:
-            raise RuntimeError('Geçmiş klasörü Finder’da açılamadı.') from exc
+            raise RuntimeError(self._text('Geçmiş klasörü Finder’da açılamadı.')) from exc
 
     def choose(self):
         if self._busy:
             return None
-        value = self._window.create_file_dialog(webview.FileDialog.OPEN,file_types=(TYPES,))
+        types = TYPES.replace('Ses ve video', 'Audio and video') if self._ui_language == 'en' else TYPES
+        value = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(types,))
         if value:
             self._file = Path(chosen(value))
             return dict(name=self._file.name,size=self._file.stat().st_size)
@@ -154,10 +198,10 @@ class Bridge:
     def start(self, kind, lang, mic, save, speakers=True):
         with self._lock:
             if self._busy or lang not in LANGS or kind not in ('live','file'):
-                raise ValueError('Oturum başlatılamadı.')
+                raise ValueError(self._text('Oturum başlatılamadı.'))
             path = self._file if kind == 'file' else None
             if kind == 'file' and (not path or not path.is_file()):
-                raise ValueError('Ses dosyasını yeniden seçin.')
+                raise ValueError(self._text('Ses dosyasını yeniden seçin.'))
             now = datetime.now()
             self._meta = dict(id=uuid.uuid4().hex,title=path.name if path else now.strftime('Toplantı · %d.%m %H:%M'),
                               kind=kind,date=now.isoformat(timespec='seconds'),lang=lang)
@@ -199,7 +243,7 @@ class Bridge:
         self._tick = now
 
     def _speaker_warning(self, reason):
-        self._warning = reason + ' Toplantı metni “Sistem” etiketiyle devam edecek.'
+        self._warning = reason
 
     def _run(self, path, lang, mic, save, speakers, optimized):
         received = False
@@ -297,10 +341,16 @@ class Bridge:
                     self._began = 0
             return self.state()
 
+    def _messages(self):
+        warning = self._text(self._warning)
+        if warning:
+            warning += ' ' + self._text('Toplantı metni “Sistem” etiketiyle devam edecek.')
+        return dict(error=self._text(self._error), warning=warning)
+
     def state(self, rev=-1):
         with self._lock:
             now = time.monotonic()
-            result = dict(busy=self._busy,status=self._status,error=self._error,warning=self._warning,total=self._total,rev=self._rev,
+            result = dict(busy=self._busy,status=self._status,**self._messages(),total=self._total,rev=self._rev,
                           seconds=now-self._began if self._began else self._elapsed,
                           level=self._level if now-self._tick < .25 else 0)
             if rev != self._rev:
@@ -309,7 +359,7 @@ class Bridge:
 
     def _path(self, key):
         if not re.fullmatch('[0-9a-f]{32}',key):
-            raise ValueError('Geçersiz kayıt.')
+            raise ValueError(self._text('Geçersiz kayıt.'))
         return self._folder / (key+'.json')
 
     def history(self):
@@ -328,10 +378,14 @@ class Bridge:
     def remove(self,key):
         self._path(key).unlink(missing_ok=True)
 
-    def _content(self,key,fmt):
+    def _snapshot(self, key):
         with self._lock:
             rows = self.read(key)['rows'] if key else list(self._rows)
-        return render(rows,fmt)
+            return rows, self._ui_language
+
+    def _content(self,key,fmt):
+        rows, language = self._snapshot(key)
+        return render(rows, fmt, language)
 
     def copy(self,key):
         import AppKit
@@ -341,15 +395,16 @@ class Bridge:
         return bool(board.setString_forType_(text, AppKit.NSPasteboardTypeString))
 
     def export(self,key,fmt):
-        if fmt not in ('txt','srt'):
-            raise ValueError('Geçersiz dosya biçimi.')
-        text = self._content(key,fmt)
+        if fmt not in ('txt', 'srt', 'pdf', 'rtf'):
+            raise ValueError(self._text('Geçersiz dosya biçimi.'))
+        rows, language = self._snapshot(key)
         result = self._window.create_file_dialog(webview.FileDialog.SAVE,save_filename='Duyum-'+datetime.now().strftime('%Y-%m-%d-%H%M')+'.'+fmt)
         if result:
             dest = Path(chosen(result))
             if dest.suffix.lower() != '.'+fmt:
-                raise ValueError('Dosya uzantısı .'+fmt+' olmalı.')
-            dest.write_text(text,encoding='utf-8')
+                raise ValueError(self._text('Dosya uzantısı .{fmt} olmalı.').format(fmt=fmt))
+            content = render(rows, fmt, language)
+            dest.write_bytes(content if isinstance(content, bytes) else content.encode('utf-8'))
             return True
         return False
 
@@ -367,15 +422,13 @@ def main():
         api._thread.join()
         print(json.dumps(api.state(),ensure_ascii=False),flush=True)
         sys.exit(int(bool(api._error)))
-    html = (audio.ROOT/'ui/dist/index.html').read_text()
     theme = api._theme()
-    html = html.replace('<html ', f'<html data-theme="{theme}" data-live-mode="{api._live_mode()}" ', 1)
-    win = webview.create_window('Duyum',html=html,js_api=api,width=1170,height=800,min_size=MIN_SIZE,
+    win = webview.create_window('Duyum',html=api._html(),js_api=api,width=1170,height=800,min_size=MIN_SIZE,
                                 background_color=THEMES[theme],text_select=True)
     api._window = win
     win.events.before_show += lambda: api._window_theme(theme)
     win.events.closed += api._close
-    webview.start(gui='cocoa',localization={'global.saveFile':'Dışa aktar','global.quit':'Duyum’dan çık'})
+    webview.start(gui='cocoa',localization=api._localization())
 
 if __name__ == '__main__':
     main()
