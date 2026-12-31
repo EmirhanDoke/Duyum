@@ -8,7 +8,7 @@ from platforms.macos import speakers
 from test_stream_model import fixture
 
 
-def audio_stream(mic,stop,ready,level,attach):
+def audio_stream(source,stop,ready,level,attach):
     ready()
     n = 0
     for raw in fixture():
@@ -16,7 +16,7 @@ def audio_stream(mic,stop,ready,level,attach):
             buf = raw[i:i+640]
             n += len(buf)
             yield 'Sistem',buf,n/64000,True
-    if mic:
+    if source == 'both':
         for raw in [next(fixture())]:
             for i in range(0,len(raw),640):
                 buf=raw[i:i+640]
@@ -33,20 +33,33 @@ if __name__ == '__main__':
         print('Mode', mode, flush=True)
         with TemporaryDirectory() as folder, patch.object(app.audio,'live_audio',audio_stream):
             api=app.Bridge(Path(folder))
-            if mode == 'optimized':
+            if mode == 'standard':
                 api.set_live_mode(mode)
-            api.start('live','en',True,True,True)
-            api._thread.join(180)
+            # Measure at the actual clear. Thread teardown can cache a few scalar
+            # buffers again after the session has released its working memory.
+            cleared = []
+            clear_cache = app.audio.whisper.clear_cache
+
+            def measure_clear():
+                import mlx.core as mx
+                clear_cache()
+                cleared.append(mx.get_cache_memory())
+
+            with patch.object(app.audio.whisper, 'clear_cache', measure_clear):
+                api.start('live','en','both',True,True)
+                api._thread.join(180)
             state=api.state()
             assert state['status']=='done' and not state['warning'],state
             import mlx.core as mx
-            assert mx.get_cache_memory() == 0, 'Unused MLX buffers remained after stop'
+            assert cleared == [0], cleared
+            remaining = mx.get_cache_memory()
+            assert remaining < 4096, f'{remaining} cached bytes after thread exit'
             assert mx.set_cache_limit(app.audio.whisper.MLX_CACHE_LIMIT) == app.audio.whisper.MLX_CACHE_LIMIT
             print(app.render(state['rows'],'txt'),flush=True)
             assert [r['src'] for r in state['rows']]==['Kişi 1','Kişi 2','Kişi 1','Sen']
             saved, = api.history()
             files = {saved['id']+'.json'}
-            if mode == 'optimized':
+            if mode == 'standard':
                 files.add('.live-mode')
             assert {p.name for p in Path(folder).iterdir()} == files
             assert api.read(saved['id'])['rows']==state['rows']

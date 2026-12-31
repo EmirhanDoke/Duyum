@@ -78,6 +78,36 @@ class SpeakerTests(unittest.TestCase):
                 Worker(cancel=stop)
             spawn.return_value.wait.assert_called_once()
 
+    def test_microphone_only(self):
+        api = self.file_api()
+        raw = np.arange(22*1280+453, dtype='f').tobytes()
+
+        def stream(source, stop, ready, level, attach):
+            self.assertEqual(source, 'microphone')
+            ready()
+            yield 'Mikrofon', raw, len(raw)/64000, True
+
+        def track(send, live, **kwargs):
+            return Recorder(send, live)
+
+        def fail(**kwargs):
+            raise SpeakerError('Sortformer yüklenemedi.')
+
+        with patch.object(app.audio, 'load_engine'), patch.object(app.audio, 'live_audio', stream), \
+                patch.object(app.audio, 'decode', return_value='Metin'), patch.object(app.audio, 'Track', track):
+            for labels, worker, expected in [(True, Frames, ['Kişi 1','Kişi 2','Kişi 1']),
+                                               (False, Frames, ['Mikrofon']), (True, fail, ['Mikrofon'])]:
+                with patch.object(app, 'LiveSpeakers', side_effect=lambda *a, **kw: LiveSpeakers(*a, worker=worker, **kw)):
+                    api.start('live', 'tr', 'microphone', False, labels)
+                    api._thread.join(3)
+                    state = api.state()
+                    self.assertEqual(state['status'], 'done', state)
+                    self.assertEqual([row['src'] for row in state['rows']], expected)
+                    if worker == fail:
+                        self.assertIn('Mikrofon', state['warning'])
+            with self.assertRaises(ValueError):
+                api.start('live', 'tr', 'bad', False)
+
     def test_opt_out(self):
         with patch.object(app.audio,'load_engine'), patch.object(app.audio,'live_audio',return_value=iter_empty()), patch.object(app,'LiveSpeakers') as sp:
             folder = TemporaryDirectory()

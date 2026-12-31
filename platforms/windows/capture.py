@@ -1,4 +1,4 @@
-"""Default WASAPI render endpoint plus an optional, independent microphone."""
+"""Independent WASAPI loopback and microphone inputs."""
 from contextlib import ExitStack
 import queue
 import threading
@@ -20,7 +20,7 @@ class Mono:
         return self.stream.resample_chunk(pcm, last=last).tobytes()
 
 
-def live_audio(mic, stop, ready, level, attach):
+def live_audio(source, stop, ready, level, attach):
     import pyaudiowpatch as pa
     packets = queue.Queue(maxsize=1500)
     overflow = threading.Event()
@@ -42,7 +42,8 @@ def live_audio(mic, stop, ready, level, attach):
         audio = pa.PyAudio()
         stack.callback(audio.terminate)
         streams, converters, clocks = [], {}, {}
-        sources = ['Sistem', 'Mikrofon'] if mic else ['Sistem']
+        sources = {'system': ('Sistem',), 'both': ('Sistem', 'Mikrofon'),
+                   'microphone': ('Mikrofon',)}[source]
         for src in sources:
             try:
                 info = (audio.get_default_wasapi_loopback() if src == 'Sistem'

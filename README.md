@@ -42,7 +42,7 @@ Windows paketi imzasızdır. İndirdiğiniz dosyanın kaynağını kontrol edin.
 
 1. [Son sürümün](https://github.com/EmirhanDoke/Duyum/releases/latest) **Assets** bölümünden `Duyum-<sürüm>-macOS-arm64.pkg` (eski sürümlerde `Duyum-<sürüm>.pkg`) dosyasını indirin.
 2. Paketi çift tıklayıp yükleyicinin adımlarını izleyin. **Uygulamalar → Duyum**’u açın. Python, Rust veya FFmpeg kurmanız gerekmez.
-3. Sol üstteki düğmeyle menüyü açın. **Ayarlar → Konuşma tanıma motoru** bölümünde bir [model seçin](#modeller) ve **İndir**’e basın.
+3. Sol menü başlangıçta açıktır. Sol üstteki düğmeyle açıp kapatabilirsiniz. **Ayarlar → Konuşma tanıma motoru** bölümünde bir [model seçin](#modeller) ve **İndir**’e basın.
 
 > [!IMPORTANT]
 > GitHub’daki kurulum paketi imzasızdır. İçindeki uygulama ad-hoc imzalıdır ve Apple noter onayı yoktur. macOS paketi engellerse [Apple’ın güvenli açma rehberindeki](https://support.apple.com/tr-tr/102445) uyarıları inceleyin. Kaynağına güvenmediğiniz bir paketi kurmayın.
@@ -122,8 +122,8 @@ Seçtiğiniz motor hem toplantılarda hem dosyalarda kullanılır. Motoru deği�
 
 **Toplantıdan önce** katılımcıların iznini alın. Seçtiğiniz model eksikse **Başlat** veya **Metne çevir** indirmeyi otomatik başlatır. İndirme bitene kadar canlı ses alınmaz.
 
-1. **Canlı toplantı** ekranında konuşma dilini ve ses kaynağını seçin. **Sistem sesi** varsayılan çıkıştan gelen sesleri kapsar. Kendi sesiniz için **Sistem + mikrofon** seçin.
-2. **Kişileri ayır** açıkken Duyum sistem sesinde en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Mikrofonunuzu açtıysanız kendi konuşmalarınız **Sen** etiketiyle görünür.
+1. **Canlı toplantı** ekranında konuşma dilini ve ses kaynağını seçin. **Sistem sesi** varsayılan çıkıştan gelen sesleri kapsar. Kendi sesinizi de eklemek için **Sistem + mikrofon** seçin. Yüz yüze toplantı veya dikte için **Yalnızca mikrofon** seçin. Bu modda sistem sesi alınmaz.
+2. **Kişileri ayır** açıkken Duyum sistem sesinde en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. **Sistem + mikrofon** modunda mikrofon **Sen** etiketiyle görünür. **Yalnızca mikrofon** modunda ise kişi ayrımı doğrudan mikrofon sesine uygulanır.
 3. **Başlat**’a basın, macOS’un istediği izinleri verin ve sayacın ilerlemesini bekleyin. Konuşma sürerken taslaklar güncellenir, duraklamalarda satırlar kesinleşir.
 4. **Durdur**’a basın ve son satırın tamamlanmasını bekleyin. **Kopyala** ve **Dışa aktar** yalnızca kesinleşen satırları kullanır.
 
@@ -148,8 +148,8 @@ Kişi numaraları yalnızca o toplantı için geçerlidir. Duyum gerçek adları
 
 | Mod | Konuşma sırasında |
 | --- | --- |
-| **Standart** (varsayılan) | Ses analizi ve metne çevirme sırayla çalışır. Yaklaşık 2,1 saniyede bir taslak istenir. |
-| **Optimize** | Ses analizi metne çevirme sırasında devam eder. Yaklaşık saniyede bir taslak istenir. 160 ms sessizlikten sonra istekler durur. Daha sık güncelleme güç tüketimini artırabilir. |
+| **Standart** | Ses analizi ve metne çevirme sırayla çalışır. Yaklaşık 2,1 saniyede bir taslak istenir. |
+| **Optimize** (varsayılan) | Ses analizi metne çevirme sırasında devam eder. Yaklaşık saniyede bir taslak istenir. 160 ms sessizlikten sonra istekler durur. Daha sık güncelleme güç tüketimini artırabilir. |
 
 Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi bilgisayarın yüküne, seçilen motora ve kişi ayrımına bağlıdır. [Önizleme ve bellek yönetimi](docs/gelistirme.md#canlı-ses-akışı)
 
@@ -161,7 +161,7 @@ Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi bi
 2. Birden fazla konuşmacı varsa **Kişileri ayır** seçeneğini açın. Dosyalarda varsayılan olarak kapalıdır ve canlı toplantı ayarından bağımsızdır.
 3. **Metne çevir**’e basın. **Ayarlar**’da seçtiğiniz motor metni üretir. Sortformer en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Kaynak dosya değişmez.
 
-Kişi etiketleri ve zaman damgaları geçmişte ve dışa aktarılan belgelerde korunur. Kişi ayrımı ek işlem süresi gerektirir. Ayrıştırıcı yüklenemezse Duyum uyarı verir ve metni kişi etiketleri olmadan üretir.
+Kişi etiketleri ve zaman damgaları geçmişte korunur. Kişi ayrımı ek işlem süresi gerektirir. Ayrıştırıcı yüklenemezse Duyum uyarı verir ve metni kişi etiketleri olmadan üretir.
 
 | Canlı toplantı · Karanlık tema | Ses dosyası · Hafif karanlık tema |
 | :---: | :---: |
@@ -171,11 +171,13 @@ Kişi etiketleri ve zaman damgaları geçmişte ve dışa aktarılan belgelerde 
 
 Dosya ve kodek desteği macOS sürümüne bağlıdır. OGG, WebM veya MKV dosyanız açılmıyorsa sesi WAV ya da M4A olarak dışa aktarıp yeniden deneyin.
 
+**Dışa aktar → Zaman damgalarını ekleme** seçeneğini işaretlediğinizde PDF, RTF ve TXT dosyalarına zaman damgaları yazılmaz. Seçim canlı metin, dosya ve geçmiş ekranlarında uygulama kapanana kadar geçerlidir. Zaman bilgisi gerektiren SRT için bu seçeneği kapatın.
+
 | Amaç | **Dışa aktar** menüsü |
 | --- | --- |
 | Yazdırmak veya paylaşmak | **PDF** · Sayfa numaralı A4 belge |
 | Word veya TextEdit’te düzenlemek | **RTF** · Biçimlendirilmiş metin |
-| Düz metin olarak saklamak | **TXT** · Zaman damgalı satırlar |
+| Düz metin olarak saklamak | **TXT** · Zaman damgaları isteğe bağlı |
 | Videoya altyazı eklemek | **SRT** · Başlangıç ve bitiş zamanları |
 
 PDF ve RTF’de konuşmacı etiketleri renkli ve kalındır. Konuşmalar arasında boşluk bırakılır. Metin 11 punto, zaman damgaları gridir.

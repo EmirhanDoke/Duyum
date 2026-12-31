@@ -40,9 +40,10 @@ def packets(proc, stop, ready, level, out):
     finally:
         out.put(None)
 
-def live_audio(mic, stop, ready, level, attach):
+def live_audio(source, stop, ready, level, attach):
+    args = {'system': [], 'both': ['--mic'], 'microphone': ['--mic-only']}[source]
     out = queue.Queue(6000)
-    with subprocess.Popen([str(CAPTURE)] + (['--mic'] if mic else []),
+    with subprocess.Popen([str(CAPTURE), *args],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
         attach(proc)
         reader = threading.Thread(target=packets, args=(proc, stop, ready, level, out), daemon=True)

@@ -42,7 +42,7 @@ class AdapterTests(unittest.TestCase):
 
         audio.open.side_effect = stream
         with patch.dict(sys.modules, pyaudiowpatch=pa):
-            packets = capture.live_audio(True, stop, ready, Mock(), Mock())
+            packets = capture.live_audio('both', stop, ready, Mock(), Mock())
             first = next(packets)
             stop.set()
             received = [first, *packets]
@@ -53,6 +53,25 @@ class AdapterTests(unittest.TestCase):
             pcm = np.frombuffer(data, '<f4')
             self.assertEqual(len(pcm), 16000)
             np.testing.assert_allclose(pcm[500:-500], value, atol=.001)
+
+    def test_mic_only_never_opens_loopback(self):
+        stop = threading.Event()
+        pa = Mock(paInputOverflow=2, paComplete=1, paContinue=0)
+        audio = pa.PyAudio.return_value
+        audio.get_default_wasapi_device.return_value = dict(
+            index=9, defaultSampleRate=48000, maxInputChannels=1)
+        def send(**kw):
+            def begin():
+                kw['stream_callback'](bytes(4800*4), 4800, {}, 0)
+                stop.set()
+            return Mock(start_stream=begin)
+        audio.open.side_effect = send
+        with patch.dict(sys.modules, pyaudiowpatch=pa):
+            packets = list(capture.live_audio('microphone', stop, Mock(), Mock(), Mock()))
+        audio.get_default_wasapi_loopback.assert_not_called()
+        audio.get_default_wasapi_device.assert_called_once_with(d_in=True)
+        self.assertEqual({p[0] for p in packets}, {'Mikrofon'})
+        self.assertEqual(sum(len(p[1]) for p in packets), 1600*4)
 
     def test_cached_model_rejects_modified_weights(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -75,6 +94,12 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(whisper_cpp.decode(pcm, model, lang), 'Duyum')
             model.transcribe.assert_called_with(pcm, language=lang)
 
+    def test_no_time_rtf(self):
+        raw = rich_export.rich_export([('Dosya', '', 'İlk'), ('Sen', '', 'Merhaba')], 'rtf', 'en')
+        self.assertEqual(raw.count(br'\line '), 1)
+        self.assertIn(br'\b\cf', raw)
+        self.assertIn(br'You}\line Merhaba', raw)
+
     def test_unicode_rtf(self):
         rtf = rich_export.rich_export([('Kişi 1', '00:00:00', 'İzmir {\\test}')], 'rtf', 'en')
         self.assertIn(b'Speaker 1', rtf)
@@ -96,8 +121,11 @@ class NativeTests(unittest.TestCase):
             self.assertIn('data-platform="windows"', api._html())
             api.set_engine('whisper')
             self.assertEqual(app.Bridge(Path(folder))._engine, 'whisper')
-            pdf = app.render([dict(src='Kişi 1', start=1, text='İstanbul & İzmir')], 'pdf')
-            self.assertTrue(pdf.startswith(b'%PDF'))
+            for omit in (True, False):
+                rows = [dict(src='Kişi 1', start=1, text='İstanbul & İzmir'),
+                        dict(src='Dosya', start=3, text='İkinci satır')]
+                pdf = app.render(rows, 'pdf', omit_timestamps=omit)
+                self.assertTrue(pdf.startswith(b'%PDF'))
 
     def test_media_foundation(self):
         from core.file_audio import file_audio

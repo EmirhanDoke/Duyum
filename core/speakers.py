@@ -1,4 +1,4 @@
-"""Streaming speaker labels for system audio and files. No persistent voice profiles."""
+"""Streaming speaker labels for live audio and files. No persistent voice profiles."""
 from collections import deque
 import numpy as np
 
@@ -17,9 +17,9 @@ BLOCK = SAMPLES * 4
 
 class LiveSpeakers:
     """Delay incoming audio until predictions arrive, then cut at stable turns."""
-    def __init__(self, emit, warn, worker=Worker, track=Track, cancel=None, *, live=True):
+    def __init__(self, emit, warn, worker=Worker, track=Track, cancel=None, *, live=True, fallback=None):
         self.live = live
-        self.fallback = 'Sistem' if live else 'Dosya'
+        self.fallback = fallback or ('Sistem' if live else 'Dosya')
         self.emit, self.warn, self.make_track = emit, warn, track
         self.pending = deque()
         self.lookahead = deque()

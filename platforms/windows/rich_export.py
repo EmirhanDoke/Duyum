@@ -27,8 +27,10 @@ def _rtf(entries, language):
     for src, stamp, text in entries:
         if src != 'Dosya':
             index = palette.index(COLORS.get(src, palette[0])) + 1
-            result.append(rf'{{\b\cf{index} {_escape_rtf(source(src, language))}}}  ')
-        result.append(rf'{stamp}\line {_escape_rtf(text)}\sa240\par ')
+            result.append(rf'{{\b\cf{index} {_escape_rtf(source(src, language))}}}')
+        if stamp or src != 'Dosya':
+            result.append(('  ' if stamp and src != 'Dosya' else '') + stamp + r'\line ')
+        result.append(rf'{_escape_rtf(text)}\sa240\par ')
     return (''.join(result) + '}').encode('ascii')
 
 
@@ -52,7 +54,8 @@ def rich_export(entries, fmt, language):
         if src != 'Dosya':
             color = COLORS.get(src, '5C3EC4')
             label = f'<font name="ArialBold" color="#{color}">{escape(source(src, language))}</font>   '
-        blocks.append(Paragraph(label + stamp, heading))
+        if label or stamp:
+            blocks.append(Paragraph((label + stamp).rstrip(), heading))
         blocks.append(Paragraph(escape(text).replace('\n', '<br/>'), body))
     SimpleDocTemplate(output, pagesize=A4, title='Duyum').build(blocks)
     return output.getvalue()

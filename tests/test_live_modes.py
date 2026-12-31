@@ -34,7 +34,7 @@ class ModeTests(unittest.TestCase):
             mx.clear_cache.assert_called_once()
 
     def test_persistence_and_validation(self):
-        self.assertEqual(self.api._live_mode(), 'standard')
+        self.assertEqual(self.api._live_mode(), 'optimized')
         for mode in ('optimized', 'standard'):
             self.api.set_live_mode(mode)
             self.assertEqual(app.Bridge(self.folder)._live_mode(), mode)
@@ -42,7 +42,7 @@ class ModeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.api.set_live_mode('bad')
         (self.folder / '.live-mode').write_bytes(b'\xff')
-        self.assertEqual(self.api._live_mode(), 'standard')
+        self.assertEqual(self.api._live_mode(), 'optimized')
 
     def test_overlap_latest_draft_and_final_priority(self):
         started, ready = threading.Event(), threading.Event()

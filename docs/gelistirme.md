@@ -84,7 +84,7 @@ Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter ona
 
 | Aşama | Uygulama |
 | --- | --- |
-| Ses girişi | [Capture.swift](../platforms/macos/Capture.swift) sistem sesini ve isteğe bağlı mikrofonu ScreenCaptureKit ile alır. Görüntü çıkışı eklemez. [FileAudio.swift](../platforms/macos/FileAudio.swift) ses dosyalarında AVAudioFile, videoların ilk ses parçasında AVAssetReader kullanır. AVAudioConverter sesi 16 kHz mono Float32 PCM’e dönüştürür. |
+| Ses girişi | [Capture.swift](../platforms/macos/Capture.swift) sistem sesini ve isteğe bağlı mikrofonu ScreenCaptureKit ile alır. Görüntü çıkışı eklemez. Yalnızca mikrofon seçildiğinde AVCaptureSession kullanır ve sistem sesi izni istemez. [FileAudio.swift](../platforms/macos/FileAudio.swift) ses dosyalarında AVAudioFile, videoların ilk ses parçasında AVAssetReader kullanır. AVAudioConverter sesi 16 kHz mono Float32 PCM’e dönüştürür. |
 | Konuşmacılar | [speakers.py](../core/speakers.py) sistem sesini veya dosyadan çözülen sesi bellek içi borularla [Swift yardımcısına](../platforms/macos/Speakers/) aktarır. FluidAudio ve Sortformer v2.1, Core ML üzerinden CPU ve Neural Engine kullanır. Mikrofon ayrı işlenir. Dosyalarda yalnızca kesinleşen bölümler seçili motora iletilir. Oturum bitince yardımcı kapanır. |
 | Konuşma algılama | [engine.py](../core/engine.py), Silero VAD ile konuşma sınırlarını bulur. Standart ve Optimize modları aynı bitiş kurallarını kullanır. |
 | Metne çevirme | [engine.py](../core/engine.py) seçilen motoru başlatır. [whisper_mlx.py](../platforms/macos/whisper_mlx.py) macOS için MLX Whisper’ı yönetir. [tiny_asr.py](../core/tiny_asr.py) dil paketlerinin bütünlüğünü denetler ve TinyASR için kaynak başına ayrı akış tutar. |

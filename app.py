@@ -149,11 +149,11 @@ class Bridge:
 
     def _live_mode(self):
         try:
-            if (self._folder / '.live-mode').read_text(encoding='utf-8').strip() == 'optimized':
-                return 'optimized'
+            if (self._folder / '.live-mode').read_text(encoding='utf-8').strip() == 'standard':
+                return 'standard'
         except (OSError, UnicodeError):
             pass
-        return 'standard'
+        return 'optimized'
 
     def set_live_mode(self, mode):
         if mode not in ('standard', 'optimized'):
@@ -201,11 +201,16 @@ class Bridge:
             self._file = Path(chosen(value))
             return dict(name=self._file.name,size=self._file.stat().st_size)
 
-    def start(self, kind, lang, mic, save, speakers=None):
+    def start(self, kind, lang, source, save, speakers=None):
         with self._lock:
             self._check_language(lang)
             if self._busy or self._downloading or kind not in ('live','file'):
                 raise ValueError(self._text('Oturum başlatılamadı.'))
+            # Older clients sent a boolean indicating whether to add the microphone.
+            if isinstance(source, bool):
+                source = 'both' if source else 'system'
+            if source not in ('system', 'both', 'microphone'):
+                raise ValueError(self._text('Geçersiz ses kaynağı.'))
             if speakers is None:
                 speakers = kind == 'live' and not WINDOWS
             path = self._file if kind == 'file' else None
@@ -214,6 +219,8 @@ class Bridge:
             now = datetime.now()
             self._meta = dict(id=uuid.uuid4().hex,title=path.name if path else now.strftime('Toplantı · %d.%m %H:%M'),
                               kind=kind,date=now.isoformat(timespec='seconds'),lang=lang,engine=self._engine)
+            if kind == 'live':
+                self._meta['source'] = source
             self._status = 'loading' if self.model_info(lang)['ready'] else 'downloading'
             self._warning = ''
             self._stop.clear()
@@ -225,7 +232,7 @@ class Bridge:
             self._level = self._began = self._elapsed = self._total = 0.
             optimized = kind == 'live' and self._live_mode() == 'optimized'
             self._thread = threading.Thread(target=self._run,
-                args=(path,lang,mic,save,speakers,optimized),daemon=True)
+                args=(path,lang,source,save,speakers,optimized),daemon=True)
             self._thread.start()
             return self.state()
 
@@ -256,7 +263,7 @@ class Bridge:
     def _speaker_warning(self, reason):
         self._warning = reason
 
-    def _run(self, path, lang, mic, save, speakers, optimized):
+    def _run(self, path, lang, source, save, speakers, optimized):
         received = False
         previews = audio.WhisperPreviews() if optimized and self._engine == 'whisper' else None
 
@@ -280,20 +287,21 @@ class Bridge:
             try:
                 if speakers:
                     self._status = 'speakers'
+                    primary = 'Dosya' if path else ('Mikrofon' if source == 'microphone' else 'Sistem')
                     diarizer = LiveSpeakers(emit, self._speaker_warning, track=track_type,
-                                            cancel=self._stop, live=path is None)
+                                            cancel=self._stop, live=path is None, fallback=primary)
                     if self._stop.is_set():
                         return
-                    tracks['Dosya' if path else 'Sistem'] = diarizer
+                    tracks[primary] = diarizer
                 if path:
                     stream = audio.file_audio(path,self._stop,self._file_ready,self._attach)
                 else:
                     self._status = 'permission'
-                    stream = audio.live_audio(mic,self._stop,self._ready,self._meter,self._attach)
+                    stream = audio.live_audio(source,self._stop,self._ready,self._meter,self._attach)
                 with closing(stream):
                     for src, buf, end, preview in stream:
                         received = True
-                        if speakers and src == 'Mikrofon':
+                        if speakers and source == 'both' and src == 'Mikrofon':
                             src = 'Sen'
                         if src not in tracks:
                             tracks[src] = track_type(lambda *args,s=src: emit(s,*args),not path)
@@ -375,6 +383,8 @@ class Bridge:
         if warning:
             if self._meta.get('kind') == 'file':
                 warning += ' ' + self._text('Dosyanın kalan kısmı kişi ayrımı olmadan işlenecek.')
+            elif self._meta.get('source') == 'microphone':
+                warning += ' ' + self._text('Toplantı metni “Mikrofon” etiketiyle devam edecek.')
             else:
                 warning += ' ' + self._text('Toplantı metni “Sistem” etiketiyle devam edecek.')
         return dict(error=self._text(self._error), warning=warning)
@@ -426,7 +436,7 @@ class Bridge:
     def copy(self,key):
         return desktop.copy(self._content(key, 'txt'))
 
-    def export(self,key,fmt):
+    def export(self, key, fmt, omit_timestamps=False):
         if fmt not in ('txt', 'srt', 'pdf', 'rtf'):
             raise ValueError(self._text('Geçersiz dosya biçimi.'))
         rows, language = self._snapshot(key)
@@ -435,7 +445,7 @@ class Bridge:
             dest = Path(chosen(result))
             if dest.suffix.lower() != '.'+fmt:
                 raise ValueError(self._text('Dosya uzantısı .{fmt} olmalı.').format(fmt=fmt))
-            content = render(rows, fmt, language)
+            content = render(rows, fmt, language, omit_timestamps=omit_timestamps)
             dest.write_bytes(content if isinstance(content, bytes) else content.encode('utf-8'))
             return True
         return False

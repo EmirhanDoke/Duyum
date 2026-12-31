@@ -20,7 +20,7 @@ Güncellemek için Duyum’u kapatıp yeni kurulum dosyasını çalıştırın. 
 ## Toplantı ve dosya
 
 - Zoom veya Meet’in çıkışını Windows’un varsayılan aygıtıyla eşleştirin. **Sistem sesi** bu çıkıştaki tüm uygulamaları kapsar. Katılımcılardan izin alın.
-- Kendi sesiniz için **Sistem + mikrofon** seçin. Gerekiyorsa Windows Ayarları → Gizlilik ve güvenlik → Mikrofon altında masaüstü uygulamalarına erişim verin. Aygıt değiştirirken oturumu durdurup yeniden başlatın.
+- Yalnızca varsayılan mikrofondan ses almak için **Yalnızca mikrofon** seçin. Sistem sesini de almak için **Sistem + mikrofon** seçin. Gerekiyorsa Windows Ayarları → Gizlilik ve güvenlik → Mikrofon altında masaüstü uygulamalarına erişim verin. Aygıt değiştirirken oturumu durdurup yeniden başlatın.
 - **Dosya** sekmesinde WAV, MP3, M4A veya MP4 seçebilirsiniz. Biçim desteği Windows’ta kurulu kodeklere bağlıdır.
 - **Ayarlar** bölümünde varsayılan **TinyASR** ile **whisper.cpp** (Large v3 Turbo Q5_0, 574 MB) arasında geçiş yapabilirsiniz. Seçim hem canlı konuşma hem dosyalar için geçerlidir. TinyASR için konuşma dilini seçin. Otomatik dil algılama whisper.cpp ile çalışır.
 - **Kişileri ayır** başlangıçta kapalıdır. Açarsanız ilk kullanımda yaklaşık 492 MB Sortformer v2.1 indirilir. Model en fazla dört kişiyi etiketler. Etiketler tahmindir.

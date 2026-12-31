@@ -62,16 +62,26 @@ final class Resampler {
     }
 }
 
-final class Sink: NSObject, SCStreamOutput, SCStreamDelegate {
+final class Sink: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     private let system = Resampler(), microphone = Resampler()
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         fail("Ses akışı kesildi. " + error.localizedDescription)
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard sb.isValid, sb.numSamples > 0, type == .audio || type == .microphone else { return }
-        let mic = type == .microphone
+        send(sb, mic: type == .microphone)
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        guard sb.isValid, sb.numSamples > 0 else { return }
+        send(sb, mic: true)
+    }
+
+    private func send(_ sb: CMSampleBuffer, mic: Bool) {
         guard let pcm = (mic ? microphone : system).convert(sb) else {
-            fail("Ses biçimi dönüştürülemedi. Mac’in ses çıkışını kontrol edin.")
+            fail(mic ? "Mikrofon sesi dönüştürülemedi. Mac’in ses girişini kontrol edin."
+                     : "Ses biçimi dönüştürülemedi. Mac’in ses çıkışını kontrol edin.")
         }
         if pcm.isEmpty { return }
         let header: [UInt32] = [mic ? 1 : 0, UInt32(pcm.count / 4)]
@@ -84,19 +94,50 @@ final class Sink: NSObject, SCStreamOutput, SCStreamDelegate {
 }
 
 @main struct Capture {
+    // Avoid creating a ScreenCaptureKit stream or requesting screen access for mic-only sessions.
+    private static func microphoneOnly() async {
+        guard let device = AVCaptureDevice.default(for: .audio) else { fail("Mikrofon bulunamadı.") }
+        let session = AVCaptureSession()
+        let output = AVCaptureAudioDataOutput()
+        let sink = Sink()
+        let queue = DispatchQueue(label: "local.duyum.microphone")
+        guard let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+            fail("Mikrofon açılamadı. Ses girişini kontrol edin.")
+        }
+        session.addInput(input)
+        guard session.canAddOutput(output) else { fail("Mikrofon açılamadı. Ses girişini kontrol edin.") }
+        output.setSampleBufferDelegate(sink, queue: queue)
+        session.addOutput(output)
+        let observer = NotificationCenter.default.addObserver(
+            forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil
+        ) { _ in fail("Mikrofon bağlantısı kesildi.") }
+        session.startRunning()
+        guard session.isRunning else { fail("Mikrofon açılamadı. Ses girişini kontrol edin.") }
+        queue.sync { FileHandle.standardOutput.write(Data(repeating: 0, count: 16)) }
+        while true {
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            withExtendedLifetime((sink, session, observer)) {}
+        }
+    }
+
     static func main() async {
         if CommandLine.arguments.dropFirst().first == "--file" {
             guard CommandLine.arguments.count == 3 else { fail("Dosya yolu eksik.") }
             await FileAudio.read(URL(fileURLWithPath: CommandLine.arguments[2]))
             return
         }
-        let mic = CommandLine.arguments.contains("--mic")
+        let micOnly = CommandLine.arguments.contains("--mic-only")
+        let mic = micOnly || CommandLine.arguments.contains("--mic")
         // A closed pipe means the desktop app exited, even while waiting for permission.
         DispatchQueue.global().async { _ = FileHandle.standardInput.readDataToEndOfFile(); exit(0) }
         if mic && AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
                 fail("Mikrofon erişimi kapalı. Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon bölümünden izin verin veya mikrofonu kapatın.")
             }
+        }
+        if micOnly {
+            await microphoneOnly()
+            return
         }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)

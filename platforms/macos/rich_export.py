@@ -36,8 +36,9 @@ def _span(text, color, bold=False, spacing=0):
 def _block(src, timestamp, text, language):
     block = A.NSMutableAttributedString.alloc().init()
     if src != 'Dosya':
-        block.appendAttributedString_(_span(source(src, language) + '    ', COLORS.get(src, '5C3EC4'), True, 3))
-    block.appendAttributedString_(_span(timestamp + '\n', MUTED, spacing=3))
+        block.appendAttributedString_(_span(source(src, language) + ('    ' if timestamp else '\n'), COLORS.get(src, '5C3EC4'), True, 3))
+    if timestamp:
+        block.appendAttributedString_(_span(timestamp + '\n', MUTED, spacing=3))
     block.appendAttributedString_(_span(text, INK, spacing=GAP))
     return block
 

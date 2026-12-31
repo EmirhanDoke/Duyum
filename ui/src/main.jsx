@@ -1,6 +1,6 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {MantineProvider,Button,Menu,Select,Switch,Modal,Progress,Loader,Alert,TextInput,Drawer,SegmentedControl,createTheme} from '@mantine/core'
+import {MantineProvider,Button,Menu,Select,Switch,Checkbox,Modal,Progress,Loader,Alert,TextInput,Drawer,SegmentedControl,createTheme} from '@mantine/core'
 import {useMediaQuery} from '@mantine/hooks'
 import {AudioLines,Radio,FileAudio,History,Monitor,Mic,Languages,ChevronDown,Copy,Download,FileText,FileType,FilePenLine,Play,Square,Settings2,Trash2,PanelLeft,Check,Plus,PanelLeftClose,Search,CircleHelp,Subtitles,ArrowLeft,FileUp,AlertCircle,FolderOpen,MemoryStick,Moon,Sun,Sunset} from 'lucide-react'
 import '@mantine/core/styles.css'
@@ -110,7 +110,7 @@ const TranscriptLines = React.memo(function TranscriptLines({rows}) {
   return blocks
 })
 
-function Transcript({rows, busy, status, level, onCopy, onSave, children, file}) {
+function Transcript({rows, busy, status, level, onCopy, onSave, children, file, omitTime, setOmitTime, micOnly}) {
   const t = useText()
   const panel = useRef(null)
   const pinned = useRef(true)
@@ -123,7 +123,7 @@ function Transcript({rows, busy, status, level, onCopy, onSave, children, file})
   let empty = file ? t.fileEmpty : t.ready
   if (status === 'done') empty = t.noSpeech
   if (busy) empty = status === 'live' ? t.listening : t.status[status] + '…'
-  if (status === 'permission') empty = t.allowAudio
+  if (status === 'permission') empty = micOnly ? t.allowMic : t.allowAudio
 
   return <section className="transcript" aria-label={t.transcript}>
     {rows.length ? (
@@ -146,7 +146,7 @@ function Transcript({rows, busy, status, level, onCopy, onSave, children, file})
         <Button variant="subtle" color="gray" disabled={!hasText} leftSection={<Copy size={16}/>} onClick={onCopy}>
           {t.copy}
         </Button>
-        <Menu position="top-end" shadow="sm" width={212}>
+        <Menu position="top-end" shadow="sm" width={248}>
           <Menu.Target>
             <Button variant="subtle" color="gray" disabled={!hasText}
               leftSection={<Download size={16}/>} rightSection={<ChevronDown size={14}/>}>
@@ -157,7 +157,16 @@ function Transcript({rows, busy, status, level, onCopy, onSave, children, file})
             <Menu.Item leftSection={<FileType size={16}/>} onClick={() => onSave('pdf')}>{t.pdf}</Menu.Item>
             <Menu.Item leftSection={<FilePenLine size={16}/>} onClick={() => onSave('rtf')}>{t.rtf}</Menu.Item>
             <Menu.Item leftSection={<FileText size={16}/>} onClick={() => onSave('txt')}>{t.txt}</Menu.Item>
-            <Menu.Item leftSection={<Subtitles size={16}/>} onClick={() => onSave('srt')}>{t.srt}</Menu.Item>
+            <Menu.Item leftSection={<Subtitles size={16}/>} disabled={omitTime} onClick={() => onSave('srt')}>
+              {t.srt}
+              {omitTime && <small className="block">{t.srtTiming}</small>}
+            </Menu.Item>
+            <Menu.Divider/>
+            <Menu.Item closeMenuOnClick={false} onClick={() => setOmitTime(value => !value)}
+              renderRoot={props => <button {...props} role="menuitemcheckbox" aria-checked={omitTime}/>}
+              leftSection={<Checkbox.Indicator size="xs" checked={omitTime} aria-hidden="true"/>}>
+              {t.omitTime}
+            </Menu.Item>
           </Menu.Dropdown>
         </Menu>
       </div>
@@ -186,18 +195,19 @@ function Sidebar({view, locked, navigate, showDialog}) {
 function App({mode, setMode, setLanguage}){
   const t = useText()
   const modes = themeOptions(t)
-  const [menuOpen,setMenuOpen]=useState(false)
+  const [menuOpen,setMenuOpen]=useState(true)
+  const [omitTime,setOmitTime]=useState(false)
   const compact=useMediaQuery('(max-width: 1060px)')
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
   const [speakers,setSpeakers]=useState(!windows)
   const [fileSpeakers,setFileSpeakers]=useState(false)
-  const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'standard')
+  const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'optimized')
   const [engine,setEngine]=useState(document.documentElement.dataset.engine || 'whisper')
   const [model,setModel]=useState(null)
   const [downloading,setDownloading]=useState(false)
   const [modelError,setModelError]=useState('')
   const [modeError,setModeError]=useState('')
-  const [file,setFile]=useState(null),[lang,setLang]=useState('tr'),[mic,setMic]=useState(false),[save,setSave]=useState(true)
+  const [file,setFile]=useState(null),[lang,setLang]=useState('tr'),[audioSource,setAudioSource]=useState('system'),[save,setSave]=useState(true)
   const [history,setHistory]=useState([]),[doc,setDoc]=useState(null),[search,setSearch]=useState(''),[dialog,setDialog]=useState(''),[toast,setToast]=useState('')
   const [pending,setPending]=useState(false),[err,setErr]=useState('')
   const current=useRef(initial),timer=useRef(0)
@@ -319,7 +329,7 @@ function App({mode, setMode, setLanguage}){
   function go(k,d=null){if(locked)return;setView(k);setDoc(d);update(initial);setSearch('');setErr('');setToast('')}
   const choose=()=>run(async()=>{let f=await api.choose();if(f){setFile(f);update(initial)}})
   const openDoc=async id=>{try{go('history',await api.read(id))}catch{setErr(t.readError)}}
-  const start=()=>run(async()=>{setModelError('');const s=await api.start(view,lang,mic,save,live ? speakers : fileSpeakers);update(s);if(!s.busy)await refresh(api)})
+  const start=()=>run(async()=>{setModelError('');const s=await api.start(view,lang,audioSource,save,live ? speakers : fileSpeakers);update(s);if(!s.busy)await refresh(api)})
   const stop=()=>run(async()=>{await api.stop()})
   const key=doc?.id||null
   const working=state.busy, finishing=state.status==='finishing'
@@ -376,11 +386,12 @@ function App({mode, setMode, setLanguage}){
           {speakerSwitch}
           <div className="preferences">
             {langSelect}
-            <Select aria-label={t.audioSource} className={mic ? 'source withMic' : 'source'}
-              disabled={locked} allowDeselect={false} value={mic ? 'both' : 'system'}
-              onChange={v => setMic(v === 'both')} leftSection={mic ? <Mic size={17}/> : <Monitor size={17}/>}
+            <Select aria-label={t.audioSource} className="source"
+              disabled={locked} allowDeselect={false} value={audioSource}
+              onChange={v => v && setAudioSource(v)}
+              leftSection={audioSource === 'system' ? <Monitor size={17}/> : <Mic size={17}/>}
               rightSection={<ChevronDown size={14}/>} comboboxProps={{width:200,position:'bottom-end'}}
-              data={[{label:t.system,value:'system'}, {label:t.both,value:'both'}]}/>
+              data={[{label:t.system,value:'system'}, {label:t.both,value:'both'}, {label:t.micOnly,value:'microphone'}]}/>
           </div>
         </> : <>
           {doc && <button className="menuToggle" aria-label={t.back} onClick={() => go('history')}><ArrowLeft size={18}/></button>}
@@ -426,8 +437,9 @@ function App({mode, setMode, setLanguage}){
         <footer className="actions">{appearance}<small>{t.count(matches.length)}</small></footer>
       </section> : <Transcript key={key || view} rows={doc?.rows || state.rows}
         busy={working} status={state.status} level={state.level || 0} file={view === 'file'}
+        micOnly={live && audioSource === 'microphone'} omitTime={omitTime} setOmitTime={setOmitTime}
         onCopy={() => run(async () => message(await api.copy(key) ? t.copied : t.clipboardError))}
-        onSave={f => run(async () => {if(await api.export(key,f))message(t.saved)})}>{appearance}</Transcript>}
+        onSave={f => run(async () => {if(await api.export(key,f,omitTime))message(t.saved)})}>{appearance}</Transcript>}
     </main>
     <Modal opened={!!dialog} onClose={()=>setDialog('')} title={dialog==='settings'?t.settings:dialog==='delete'?t.confirmDelete:t.helpTitle} closeButtonProps={{'aria-label':t.close}}>
       {dialog==='settings'?<div className="settings">

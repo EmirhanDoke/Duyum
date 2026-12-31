@@ -51,6 +51,59 @@ class LocalTests(unittest.TestCase):
         self.assertIn('Son satır.', text)
         self.assertNotIn('Dosya', text)
 
+    def test_mac_audio_sources(self):
+        import io
+        import struct
+        import threading
+        from platforms.macos import capture
+        for source, flags in [('system', []), ('both', ['--mic']), ('microphone', ['--mic-only'])]:
+            with self.subTest(source=source), patch('platforms.macos.capture.subprocess.Popen') as start:
+                proc = start.return_value.__enter__.return_value
+                stop = threading.Event()
+                proc.stdout = io.BytesIO(struct.pack('<IIQf', int(source != 'system'), 1, 100, .5))
+                stream = capture.live_audio(source, stop, Mock(), lambda _: stop.set(), Mock())
+                packets = list(stream)
+                self.assertEqual(start.call_args.args[0], [str(capture.CAPTURE), *flags])
+                self.assertEqual(packets[0][0], 'Sistem' if source == 'system' else 'Mikrofon')
+
+    def test_export_without_timestamps(self):
+        import AppKit as A
+        import Quartz as Q
+        rows = [dict(src='Dosya', start=5, end=7, text='İlk satır.'),
+                dict(src='Kişi 1', start=8, end=10, text='Toplantı 09:30’da.')]
+        with TemporaryDirectory() as folder:
+            api = Bridge(Path(folder))
+            api._window = Mock()
+            api._rows = rows
+            key = 'f'*32
+            api._history.save(dict(id=key), rows, 10)
+            for item in (None, key):
+                for fmt in ('txt', 'rtf', 'pdf'):
+                    dest = Path(folder) / ('sample.' + fmt)
+                    api._window.create_file_dialog.return_value = [str(dest)]
+                    self.assertTrue(api.export(item, fmt, True))
+                    raw = dest.read_bytes()
+                    if fmt == 'txt':
+                        text = raw.decode('utf-8')
+                        self.assertEqual(text, 'Dosya · İlk satır.\nKişi 1 · Toplantı 09:30’da.')
+                    elif fmt == 'rtf':
+                        data = A.NSData.dataWithBytes_length_(raw, len(raw))
+                        doc, _ = A.NSAttributedString.alloc().initWithRTF_documentAttributes_(data, None)
+                        text = str(doc.string())
+                        self.assertTrue(text.startswith('İlk satır.'))
+                        attrs = doc.attributesAtIndex_effectiveRange_(text.index('Kişi 1'), None)[0]
+                        self.assertIn('Bold', attrs[A.NSFontAttributeName].fontName())
+                    else:
+                        data = Q.NSData.dataWithBytes_length_(raw, len(raw))
+                        text = str(Q.PDFDocument.alloc().initWithData_(data).string())
+                    self.assertNotIn('00:00:', text)
+                    self.assertIn('09:30', text)
+                    self.assertIn('Kişi 1', text)
+                self.assertIn('[00:00:05]', api._content(item, 'txt'))
+            self.assertEqual(api.read(key)['rows'], rows)
+        with self.assertRaisesRegex(ValueError, 'SRT requires timestamps'):
+            render(rows, 'srt', 'en', omit_timestamps=True)
+
     def test_export_dialog(self):
         with TemporaryDirectory() as folder:
             api = Bridge(Path(folder))

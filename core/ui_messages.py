@@ -3,6 +3,12 @@
 SOURCES = {'Sen': 'You', 'Sistem': 'System', 'Mikrofon': 'Microphone', 'Dosya': 'File'}
 
 MESSAGES = {
+    'SRT için zaman damgaları gerekir.': 'SRT requires timestamps.',
+    'Geçersiz ses kaynağı.': 'Invalid audio source.',
+    'Toplantı metni “Mikrofon” etiketiyle devam edecek.': 'Transcription will continue with the “Microphone” label.',
+    'Mikrofon bulunamadı.': 'No microphone was found.',
+    'Mikrofon açılamadı. Ses girişini kontrol edin.': 'Could not open the microphone. Check your audio input.',
+    'Mikrofon bağlantısı kesildi.': 'The microphone was disconnected.',
     'Varsayılan ses çıkışı açılamadı.': 'Could not open the default output device.',
     'Mikrofon açılamadı. Windows gizlilik ayarlarını kontrol edin.': 'Could not open the microphone. Check Windows privacy settings.',
     'Sortformer çalıştırılamadı.': 'Could not run Sortformer.',
@@ -36,6 +42,8 @@ MESSAGES = {
     'Sortformer bağlantısı kesildi.': 'Lost connection to Sortformer.',
     'Geçersiz Sortformer yanıtı.': 'Invalid response from Sortformer.',
     'Konuşmacı analizi gecikti.': 'Speaker analysis fell behind.',
+    'Mikrofon sesi dönüştürülemedi. Mac’in ses girişini kontrol edin.':
+        'Could not convert microphone audio. Check your Mac’s audio input.',
     'Ses biçimi dönüştürülemedi. Mac’in ses çıkışını kontrol edin.':
         'Could not convert the audio. Check your Mac’s audio output.',
     'Dosya yolu eksik.': 'Missing file path.',
