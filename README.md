@@ -1,262 +1,194 @@
-# Duyum
+<p align="center">
+  <img src="docs/duyum.png" width="96" height="96" alt="">
+</p>
 
-Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çevirir. Arayüzü Türkçe veya İngilizce kullanabilirsiniz. Konuşmayı metne çevirmek için MLX Whisper veya TinyASR seçebilirsiniz. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
+<h1 align="center">Duyum</h1>
 
-## Ekran görüntüleri
+<p align="center">
+  <strong>Toplantıları canlı olarak yazıya çevirin, ses dosyalarından altyazı oluşturun.</strong><br>
+  Ses Mac’inizde işlenir. Modeli bir kez indirdikten sonra çevrimdışı çalışabilirsiniz.
+</p>
 
-Duyum, her satırın başında konuşmanın başladığı zamanı gösterir. **Kişileri ayır** açıkken toplantıdaki konuşmacılar numaralandırılır ve mikrofon kanalı **Sen** etiketiyle görünür.
+<p align="center">
+  <a href="https://github.com/EmirhanDoke/Duyum/releases/latest"><strong>macOS için indir</strong></a>
+  &nbsp; · &nbsp; <a href="#kurulum">Kurulum</a>
+  &nbsp; · &nbsp; <a href="#modeller">Modeller</a>
+  &nbsp; · &nbsp; <a href="#gizlilik">Gizlilik</a>
+  &nbsp; · &nbsp; <a href="docs/gelistirme.md">Geliştirici rehberi</a>
+</p>
 
-![Açık temada Türkçe canlı toplantı, Kişi 1 ve Sen etiketli konuşmalar ve zaman damgaları](docs/screenshots/live-tr.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/live-tr-dark.png">
+    <img src="docs/screenshots/live-tr.png" width="100%" alt="Türkçe bir toplantıda Kişi 1 ve Sen etiketleriyle sırayla görünen zaman damgalı konuşmalar">
+  </picture>
+</p>
 
-| İngilizce arayüzde canlı toplantı | Ses dosyasını yazıya çevirme ve dışa aktarma |
-| :---: | :---: |
-| [![Karanlık temada Speaker 1, Speaker 2 ve You etiketli İngilizce transkript](docs/screenshots/live-en.png)](docs/screenshots/live-en.png) | [![Hafif karanlık temada ses dosyası transkripti ve PDF, RTF, TXT, SRT seçenekleri](docs/screenshots/audio-file.png)](docs/screenshots/audio-file.png) |
+**Apple Silicon · macOS 15 ve üzeri** &nbsp; · &nbsp; Türkçe ve İngilizce arayüz &nbsp; · &nbsp; [MIT lisansı](LICENSE)
 
-Ekran görüntüleri doğrudan Duyum’dan alındı. Uygulama, örnek transkriptleri yapay seslerle okunan metinlerden üretti.
-
-## Lisans
-
-Duyum’un kaynak kodu ve arayüzü [MIT lisansı](LICENSE) ile yayımlanır. Modeller ve diğer bağımlılıklar kendi lisanslarına tabidir. Kaynaklar, atıflar ve lisans metinleri [üçüncü taraf bildirimlerinde](THIRD_PARTY_NOTICES.md) yer alır.
-
-| Model | Nasıl sağlanır? |
-| --- | --- |
-| Silero VAD 6.0 | `vad.onnx` olarak depoda ve uygulamada bulunur. [Silero Team’in MIT bildirimi](licenses/Silero-VAD.txt) dosyayla birlikte dağıtılır. |
-| Sortformer v2.1 | Derlemede indirilir ve uygulamaya eklenir. Fluid Inference’ın Core ML dönüşümü [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ile yayımlanmıştır. [NVIDIA lisansı](licenses/NVIDIA-Open-Model-License.txt) ve [atıf bildirimi](licenses/Notice.txt) pakete dahildir. |
-| MLX Whisper Large v3 Turbo | Ayarlar’dan veya ilk kullanımda indirilen çok dilli model (yaklaşık 1,61 GB). |
-| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) | Seçili konuşma dilinin paketi ve yardımcı Silero VAD dosyası indirilir. İlk Türkçe indirmesi yaklaşık 33,3 MB’tır. |
+Duyum, Zoom ve Google Meet görüşmelerinde diğer katılımcıların sesini mikrofonunuzdan ayrı işler. Kimin ne zaman konuştuğunu toplantı sırasında görebilir, daha sonra **Geçmiş**’ten konuşmayı açıp PDF olarak paylaşabilirsiniz.
 
 ## Kurulum
 
-Duyum için Apple Silicon işlemcili bir Mac ve macOS 15 veya üzeri gerekir.
+1. [Son sürümün](https://github.com/EmirhanDoke/Duyum/releases/latest) **Assets** bölümünden `Duyum-<sürüm>.pkg` dosyasını indirin.
+2. Paketi çift tıklayıp yükleyicinin adımlarını izleyin. **Uygulamalar → Duyum**’u açın. Python, Rust veya FFmpeg kurmanız gerekmez.
+3. Sol üstteki düğmeyle menüyü açın. **Ayarlar → Konuşma tanıma motoru** bölümünde bir [model seçin](#modeller) ve **İndir**’e basın.
 
-### .pkg ile kurulum
+> [!IMPORTANT]
+> GitHub’daki kurulum paketi imzasızdır. İçindeki uygulama ad-hoc imzalıdır ve Apple noter onayı yoktur. macOS paketi engellerse [Apple’ın güvenli açma rehberindeki](https://support.apple.com/tr-tr/102445) uyarıları inceleyin. Kaynağına güvenmediğiniz bir paketi kurmayın.
 
-[GitHub Releases](https://github.com/EmirhanDoke/Duyum/releases) sayfasında istediğiniz sürümün **Assets** bölümünden `Duyum-<sürüm>.pkg` dosyasını indirin. GitHub Actions ile üretilen uygulama ad-hoc imzalıdır. Kurulum paketi imzasızdır ve Apple noter onayı yoktur. macOS açarken uyarı gösterebilir.
+<details>
+<summary><strong>İndirdiğim paketi nasıl doğrularım?</strong></summary>
 
-İndirmeyi doğrulamak isterseniz aynı sürümün `.pkg.sha256` dosyasını da aynı klasöre indirin. Terminal’de o klasörde sürüm numarasını uyarlayarak `shasum -a 256 -c Duyum-1.5.2.pkg.sha256` çalıştırın. Sonuç `OK` olmalıdır.
-
-`Duyum-<sürüm>.pkg` dosyasına çift tıklayın ve macOS Yükleyici’deki adımları izleyin. Duyum, Uygulamalar klasörüne kurulur. Bu yöntemde `install.sh` çalıştırmanız gerekmez.
-
-Canlı toplantılar ve dosya transkripsiyonu için ek bir ses aracı kurmanız gerekmez. Duyum, macOS’un yerleşik ses araçlarını kullanır.
-
-### Kaynak koddan kurulum
-
-İlk derleme için internet bağlantısı, güncel kararlı Rust (Cargo dahil) ve Swift 6.2 veya üzeri gerekir. Hazır .pkg kullanıcılarının Rust kurması gerekmez. Xcode Command Line Tools yüklü değilse Terminal’de `xcode-select --install` çalıştırıp kurulumun tamamlanmasını bekleyin.
-
-Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dosyasının bulunduğu klasöre geçin. Duyum açıksa **⌘Q** ile kapatın ve kendi hesabınızla, `sudo` kullanmadan çalıştırın.
+Aynı sürümün `.pkg.sha256` dosyasını paketin yanına indirin. Terminal’de iki dosyanın bulunduğu klasörde aşağıdaki komutu çalıştırın. Örnekteki sürüm numarasını indirdiğiniz sürümle değiştirin.
 
 ```bash
+shasum -a 256 -c Duyum-1.7.0.pkg.sha256
+```
+
+Sonuç `OK` olmalıdır. Eşleşme sağlanmazsa paketi kurmayın.
+
+</details>
+
+<details>
+<summary><strong>Kaynak koddan kurulum ve imzalama seçenekleri</strong></summary>
+
+İlk derleme için internet bağlantısı, Xcode Command Line Tools, Swift 6.2 veya üzeri, Rust ve Cargo, `uv`, Node.js ve npm gerekir. Node.js 24 önerilir. Xcode araçları eksikse önce `xcode-select --install` çalıştırın. Kurulum betiği eksik araçları denetler ve Homebrew varsa desteklediği araçları yüklemeden önce onay ister.
+
+Duyum açıksa <kbd>⌘</kbd> + <kbd>Q</kbd> ile kapatın. `/Applications` klasörüne yazabilen bir hesapla, `sudo` kullanmadan çalıştırın.
+
+```bash
+git clone https://github.com/EmirhanDoke/Duyum.git
+cd Duyum
 bash install.sh
 ```
 
-Kaynak koddan yerel kurulum sırasında `.pkg` dosyası oluşturulmaz. Bu dosyayı ayrıca üretmek için `bash build-pkg.sh` çalıştırın.
+| Seçenek | İmzalama ve güncellemeler |
+| --- | --- |
+| **1 · Standart** (varsayılan) | Ad-hoc imza kullanır. İmzalama için Anahtar Zinciri’ne erişmez. Güncellemeden sonra macOS izinleri yeniden isteyebilir. |
+| **2 · Kalıcı imzalama** | Giriş Anahtar Zinciri’nde yerel sertifika ve özel anahtar oluşturur. macOS onay isteyebilir. Sonraki derlemelerde aynı kimliği kullanmak önceki izinlerin tanınmasına yardımcı olur. |
 
-### Kaynak koddan kurulum seçenekleri
+Her iki seçenek de `/Applications/Duyum.app` konumuna kurar. Güncellerken aynı imzalama seçeneğini kullanın.
 
-| Menü | İmzalama | Güncelleme sırasında |
-| --- | --- | --- |
-| **1 · Standart kurulum** (varsayılan) | Ad-hoc imza kullanır. İmzalama için Anahtar Zinciri’ne erişmez. | macOS ekran, sistem sesi ve mikrofon izinlerini yeniden isteyebilir. |
-| **2 · Kalıcı imzalama** | İlk kurulumda giriş Anahtar Zinciri’nize yerel bir sertifika ve özel anahtar ekler. macOS onay isteyebilir. | Aynı imzalama kimliğini kullanır. Bu, macOS’un önceki izinleri tanımasına yardımcı olur. |
-
-**Enter** tuşu standart kurulumu seçer. İptal etmek için **0** girin. Menüyü atlamak için `bash install.sh --standard` veya `bash install.sh --persistent` kullanabilirsiniz. `bash install.sh --help` seçenekleri kurulum yapmadan gösterir.
-
-Betik `uv`, Rust, Node.js ve npm kurulumlarını kontrol eder. Eksik araçlar varsa ve Homebrew kuruluysa bunları yüklemek için onay ister. Homebrew kullanmıyorsanız eksik araçları kurup betiği yeniden çalıştırın. Node.js 24 önerilir.
-
-Her iki seçenek de proje içinde Python 3.12 için bir `.venv` ortamı hazırlar, bağımlılıkları kurar ve uygulamayı derleyip imzasını doğrular. Hesabınızın **`/Applications`** klasörüne yazma yetkisi olmalıdır. Kurulum tamamlandığında Uygulamalar klasöründeki **Duyum.app** dosyasını açın.
-
-### Kaynak koddan güncelleme ve imzalama seçeneğini değiştirme
-
-Duyum’u **⌘Q** ile kapatın. Depoyu Git ile klonladıysanız proje klasöründe şu komutları çalıştırın.
+**Kalıcı imzayla güncelleme** için Duyum’u kapatın. GitHub’daki hazır paket farklı bir imza kullanır. Yerel imzanızı korumak için klonladığınız proje klasöründe şu komutları çalıştırın.
 
 ```bash
 git pull --ff-only
-bash install.sh
+bash install.sh --persistent
 ```
 
-ZIP ile kurduysanız güncel arşivi açıp yeni klasörde `bash install.sh` çalıştırın. Güncellemede ilk kurulumdaki seçeneği kullanın. Betik aynı `/Applications/Duyum.app` paketini günceller. Geçmiş ve tema tercihiniz korunur.
+Diğer seçenekler için [kaynak koddan güncelleme](docs/gelistirme.md#kurulum-ve-güncelleme) bölümüne bakın.
 
-- **Standarttan kalıcı imzalamaya geçmek** için **2** seçin. Geçişte macOS izinlerini yeniden vermeniz gerekebilir.
-- **Kalıcı imzalama kullanıyorsanız** her güncellemede **2** seçin. Betik sertifikalı sürümün üzerine standart sürüm kurmaz. Mevcut kimlik bulunamazsa veya eşleşmezse kurulu uygulamayı değiştirmeden durur.
+</details>
 
-## Başlarken
+## Modeller
 
-Kurulumdan sonra Duyum’u açmak için Terminal veya tarayıcı gerekmez. Kaynak koddan kurulumda her iki imzalama seçeneği de yerel imza kullanır. Paket için Apple noter onayı alınmamıştır.
+**TinyASR** daha az bellek kullanır ve Türkçe için küçük bir dil paketi indirir. Konuşma dilini otomatik algılamak istiyorsanız varsayılan motor **MLX Whisper**’ı seçin.
 
-Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir. Sol menünün en altında kurulu sürüm numarası görünür.
+| Özellik | MLX Whisper | TinyASR |
+| --- | --- | --- |
+| Türkçe için ilk indirme | 1,61 GB · Large v3 Turbo | 33,3 MB · TR-AZ ve yardımcı ses modeli |
+| Konuşma dili | Otomatik veya elle | Elle |
+| 5 dk 33 sn’lik dosyanın işlem süresi | 13,33 sn | **3,00 sn** |
+| En yüksek bellek kullanımı | 2.526 MB | **340 MB** |
+| Kelime hata oranı | **%11,59** | %12,73 |
 
-Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil ve ses kaynağı ikinci sıraya geçer.
+Süre, bellek ve hata oranı aynı Türkçe kayıtta, 16 GB belleğe sahip Apple M5 üzerinde ölçüldü. Düşük hata oranı daha iyidir. Dosya testi canlı toplantı gecikmesini ölçmez. [Test yöntemi ve tüm ölçümler →](docs/turkce-model-karsilastirmasi.md)
 
-- **Arayüz dili** varsayılan olarak Türkçedir. İngilizceye geçmek için **Ayarlar → Arayüz dili → English**, Türkçeye dönmek için **Settings → Interface language → Türkçe** seçin. Seçim hemen uygulanır ve sonraki açılışta korunur. Konuşma dili ve transkript metni değişmez. Kopyalanan veya dışa aktarılan metindeki konuşmacı etiketleri arayüz dilini izler.
-- **Tema** seçmek için sol alttaki simgeyi veya **Ayarlar → Görünüm** bölümünü kullanın. Açık, Hafif karanlık ve Karanlık seçeneklerinden son seçiminiz bir sonraki açılışta korunur.
-- **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz. MLX’in yeniden kullanmak üzere tuttuğu boş bellek için 512 MiB önbellek sınırı uygulanır. Toplam kullanım modelin ağırlıklarını ve işlem sırasında gereken belleği de içerir. Oturum bitince boş önbellek temizlenir. Whisper modeli sonraki oturum için bellekte kalır. TinyASR’a geçildiğinde Whisper ağırlıkları serbest bırakılır. TinyASR oturum sonunda modelini bellekten çıkarır.
-- **Geçmiş → Klasörü aç** düğmesi, transkriptlerin kaydedildiği `~/Library/Application Support/Duyum/` klasörünü Finder’da açar.
+<details>
+<summary><strong>Model indirme ve dil seçimi</strong></summary>
 
-## Konuşma tanıma motoru
+Seçtiğiniz motor hem toplantılarda hem dosyalarda kullanılır. Motoru değiştirmek için devam eden oturumun veya indirmenin bitmesini bekleyin. TinyASR’da aynı paketi paylaşan diller için tek indirme yeterlidir. **Otomatik** seçiliyken TinyASR’a geçerseniz Duyum Türkçeyi seçer.
 
-**Ayarlar → Konuşma tanıma motoru** bölümünde **MLX Whisper** veya **TinyASR** seçin. Seçiminiz bu Mac’te saklanır ve hem canlı toplantılarda hem ses dosyalarında kullanılır. Motoru değiştirmeden önce devam eden oturumun veya indirmenin bitmesini bekleyin.
+<p align="center"><img src="docs/screenshots/model-tr.png" width="410" alt="Ayarlar ekranında TinyASR, Türkçe konuşma dili ve Optimize modu"></p>
 
-- **MLX Whisper** varsayılan motordur. Large v3 Turbo tüm desteklenen dilleri tek modelde içerir. Konuşma dilini otomatik algılayabilir.
-- **TinyASR** daha düşük bellek tüketimi için dil paketleri kullanır. Konuşma dilini seçin. Otomatik algılamadan TinyASR’a geçerseniz başlangıç dili Türkçe olur. Aynı dil paketini paylaşan diller için tekrar indirme yapılmaz.
+**Ayarlar → Arayüz dili** ile Türkçe ve İngilizce arasında geçiş yapabilirsiniz. Arayüz dili, dışa aktarılan konuşmacı etiketlerini de belirler. Konuşma dili ve transkript metni değişmez.
 
-İki motorun tanıma ağırlıkları kuruluma dahil edilmez. Seçilen model eksikse Ayarlar’da gereken indirme boyutu ve **İndir** düğmesi görünür. **Başlat** veya **Metne çevir** ile de otomatik indirme yapılır. İlk indirme tamamlanana kadar canlı ses alınmaz. Toplantı öncesinde modeli indirirseniz çevrimdışı başlayabilirsiniz.
+**Ayarlar → Görünüm** veya sol alttaki tema simgesinden Açık, Hafif karanlık ve Karanlık temaları arasında geçiş yapın. Pencere 435 × 315 piksele kadar küçülür. Kurulu sürüm numarasını sol menünün altında bulabilirsiniz.
 
-[Türkçe karşılaştırmasında](docs/turkce-model-karsilastirmasi.md) 5 dakika 33 saniyelik aynı dosyayı TinyASR 3,00 saniyede, Whisper 13,33 saniyede çevirdi. Bu örnekte Whisper daha az kelime hatası yaptı.
+</details>
 
-## Toplantı
+## Canlı toplantı
 
-1. Katılımcıların iznini alın. Zoom veya Google Meet’i açın.
-2. **Canlı toplantı** ekranında konuşma dilini seçin. Varsayılan dil Türkçe. **Sistem sesi** Mac’ten çalınan tüm sesleri kapsar. Diğer uygulamaların bildirimlerini ve müziği kapatın.
-3. Kendi sesinizi de istiyorsanız **Sistem + mikrofon** seçeneğini kullanın. Kulaklık yankıyı azaltır. Zoom veya Meet’te sessize almak Duyum’un mikrofonunu kapatmaz.
-4. **Başlat** düğmesine basın. İlk kullanımda macOS izin ister. Gerekirse Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünde Duyum’a izin verin. Mikrofon açıksa Mikrofon bölümünü de kontrol edin. Uygulamayı yeniden açmanız gerekebilir.
-5. Geçen süre sayacının başlamasını bekleyin. Konuşma devam ederken taslaklar güncellenir, duraklamada kesinleşir. **Durdur** düğmesine basın ve tamamlanmasını bekleyin. Metin alanının sağ altındaki **Kopyala** ve **Dışa aktar** düğmeleri kesinleşmiş satırları kullanır.
+**Toplantıdan önce** katılımcıların iznini alın. Seçtiğiniz model eksikse **Başlat** veya **Metne çevir** indirmeyi otomatik başlatır. İndirme bitene kadar canlı ses alınmaz.
 
-### Canlı transkripsiyon modu
+1. **Canlı toplantı** ekranında konuşma dilini ve ses kaynağını seçin. **Sistem sesi** Mac’ten gelen tüm sesleri kapsar. Kendi sesiniz için **Sistem + mikrofon** seçin.
+2. **Kişileri ayır** açıkken Duyum sistem sesinde en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Mikrofonunuzu açtıysanız kendi konuşmalarınız **Sen** etiketiyle görünür.
+3. **Başlat**’a basın, macOS’un istediği izinleri verin ve sayacın ilerlemesini bekleyin. Konuşma sürerken taslaklar güncellenir, duraklamalarda satırlar kesinleşir.
+4. **Durdur**’a basın ve son satırın tamamlanmasını bekleyin. **Kopyala** ve **Dışa aktar** yalnızca kesinleşen satırları kullanır.
 
-Sol menüden **Ayarlar → Canlı transkripsiyon modu** bölümünü açın. Modu değiştirmek için önce devam eden oturumu durdurun. Seçiminiz bu Mac’te saklanır. Dosya transkripsiyonu bu ayardan etkilenmez.
+> [!NOTE]
+> Toplantı uygulamasında mikrofonunuzu sessize alsanız bile Duyum mikrofonu dinlemeye devam eder. Yalnızca karşı tarafı yazıya çevirmek istiyorsanız **Sistem sesi** seçin. Bildirim seslerini kapatın ve yankıyı azaltmak için kulaklık kullanın.
 
-- **Standart** varsayılan moddur. Ses analizi ve metne çevirme sırayla çalışır. Konuşma sürerken yaklaşık 2,1 saniyede bir taslak istenir.
-- **Optimize** modunda seçili motor metin üretirken yeni sesin konuşma algılaması ve açıksa kişi ayrımı devam eder. Konuşma sürerken yaklaşık 1 saniyede bir taslak istenir. 160 ms sessizlikten sonra yeni taslak isteği durur ve konuşma devam edince yeniden başlar. Yoğunlukta son taslak tutulur ve kesinleşecek bölümlere öncelik verilir. Daha sık model çalıştırmak güç tüketimini artırabilir.
+<details>
+<summary><strong>Sistem sesi alınamıyor veya kişi ayrımı hazırlanıyor</strong></summary>
 
-Optimize modda MLX Whisper, uzun konuşmaların taslağını güncellerken son 6 saniyeyi önceki taslakla örtüşen kelimelerden birleştirir. Güvenilir bir eşleşme bulamazsa mevcut taslak ekranda kalır ve sonraki güncellemede konuşma bölümünün tamamı yeniden işlenir. TinyASR taslaklarda yalnızca yeni sesi işler. İki motor da metni kesinleştirirken konuşma bölümünün tamamını kullanır.
+**Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı** bölümünde Duyum’a izin verin. Kendi sesinizi de kullanıyorsanız **Mikrofon** iznini kontrol edin. Uygulamayı kapatıp yeniden açın. İzin açık göründüğü hâlde sorun sürerse eski Duyum kaydını listeden kaldırıp `/Applications/Duyum.app` kopyasını yeniden ekleyin.
 
-Bu süreler taslakların hazırlanma aralığıdır. İlk metnin ekranda görünmesi Mac’in yüküne, konuşmacı ayrımına ve modelin işlem süresine de bağlıdır. İki mod da seçtiğiniz tanıma motorunu ve aynı konuşma bitiş kurallarını kullanır.
+**Kişi ayrımı hazırlanıyor** mesajı sırasında Core ML, uygulamayla gelen Sortformer modelini hazırlar. İlk açılış daha uzun sürebilir. Model yüklenemezse Duyum uyarı verir ve **Sistem** etiketiyle devam eder.
 
-### Kişileri ayır
+Kişi numaraları yalnızca o toplantı için geçerlidir. Duyum gerçek adları belirlemez. Üst üste konuşmalarda baskın ses öne çıkar. Çok kısa yanıtlar veya yankı yanlış etiketlere yol açabilir.
 
-**Kişileri ayır** her açılışta canlı toplantılar için açıktır. İsterseniz Başlat’a basmadan önce bu seçeneği kapatabilirsiniz. Sistem sesindeki konuşmacılar **Kişi 1** ile **Kişi 4** arasında etiketlenir. Mikrofon açıksa **Sen** etiketi ayrıca gösterilir. Numaralar yalnızca o oturum için geçerlidir. Duyum gerçek adları belirlemez. Normal dosya transkripsiyonu bu özelliği kullanmaz.
+</details>
 
-Core ML ilk kullanımda modeli hazırlarken biraz bekleyebilirsiniz. Ses alımı başladığında geçen süre sayacı ilerler. Ayrıştırıcı yüklenemezse bir uyarı görünür ve transkripsiyon Sistem etiketiyle sürer. Duyum konuşmacıyı güvenle ayıramadığında satırda **Sistem** etiketi kalabilir. Çok kısa yanıtlar, üst üste konuşma, dörtten fazla uzak konuşmacı ve hoparlör yankısı yanlış etiketlere yol açabilir. Aynı anda konuşanlardan baskın olan kişi tercih edilir. Konuşmacı değişiminin doğrulanması metne kısa bir gecikme ekler.
+<details>
+<summary><strong>Standart ve Optimize modları arasındaki fark</strong></summary>
 
-Metni kopyaladığınızda veya dışa aktardığınızda kişi etiketleri korunur. Geçmişe kaydetme açıksa yalnızca kesinleşmiş metin, etiketler, zamanlar ve oturum bilgileri kaydedilir. Ses veya kişisel ses profili dosyası oluşturulmaz. Duyum toplantı bitince Swift yardımcı sürecini kapatır.
+**Ayarlar → Canlı transkripsiyon modu** seçimi yalnızca canlı toplantıları etkiler.
 
-## Dosya
-
-**Ses dosyası → Dosya seç → Metne çevir** yolunu izleyin. WAV, M4A, MP3 ve FLAC ses dosyalarını seçebilirsiniz. MP4 ve MOV gibi videolarda ilk ses parçası işlenir. Biçim ve kodek desteği macOS sürümüne bağlıdır. Özellikle OGG, WebM ve MKV dosyaları açılamayabilir. Böyle bir durumda dosyayı WAV veya M4A olarak dışa aktarıp yeniden deneyin. Kaynak dosya değişmez.
-
-## Dışa aktarma
-
-Canlı toplantıda, ses dosyası ekranında veya **Geçmiş** üzerinden açtığınız bir transkriptte sağ alttaki **Dışa aktar** menüsünü kullanın. Canlı oturum sürerken yalnızca kesinleşmiş satırlar aktarılır.
-
-| Biçim | İçerik |
+| Mod | Konuşma sırasında |
 | --- | --- |
-| **PDF** | Yazdırmak veya paylaşmak için sayfa numaralı A4 belge |
-| **Zengin metin (RTF)** | TextEdit veya Word ile düzenlenebilen biçimlendirilmiş metin |
-| **TXT** | Zaman damgalı düz metin |
-| **SRT** | Başlangıç ve bitiş zamanlarını içeren altyazı |
+| **Standart** (varsayılan) | Ses analizi ve metne çevirme sırayla çalışır. Yaklaşık 2,1 saniyede bir taslak istenir. |
+| **Optimize** | Ses analizi metne çevirme sırasında devam eder. Yaklaşık saniyede bir taslak istenir. 160 ms sessizlikten sonra istekler durur. Daha sık güncelleme güç tüketimini artırabilir. |
 
-PDF ve RTF belgelerinde metin 11 puntodur. Konuşmalar arasında boşluk bırakılır. Zaman damgaları gri, konuşmacı etiketleri kalın ve her kişi için farklı renktedir.
+Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi Mac’in yüküne, seçilen motora ve kişi ayrımına bağlıdır. [Önizleme ve bellek yönetimi](docs/gelistirme.md#canlı-ses-akışı)
 
-## Veriler
+</details>
 
-Ses ve görüntü kaydı oluşturulmaz. Ses kısa süreli olarak bellekte işlenir. Tamamlanan transkriptler varsayılan olarak `~/Library/Application Support/Duyum/` altında düz metin içeren JSON dosyalarında tutulur. **Geçmiş** ekranında kaydı açıp **Sil** ile kaldırabilirsiniz. **Ayarlar** üzerinden otomatik kaydı o oturum için kapatabilirsiniz. Bu durumda yeni iş başlatmadan veya ekranı değiştirmeden önce sonucu dışa aktarın.
+## Dosyalar ve dışa aktarma
 
-Duyum, seçilen modelin dosyalarını Hugging Face önbelleğinden okur. Varsayılan konum `~/.cache/huggingface/hub/` dizinidir. Transkripsiyon için ses herhangi bir sunucuya gönderilmez.
+**Ses dosyası → Dosya seç → Metne çevir** adımlarını izleyin. Duyum WAV, M4A, MP3 ve FLAC dosyalarını ya da MP4 ve MOV videolarındaki ilk ses parçasını işler. Kaynak dosya değişmez. **Kişileri ayır** yalnızca canlı toplantılarda çalışır.
+
+| Canlı toplantı · Karanlık tema | Ses dosyası · Hafif karanlık tema |
+| :---: | :---: |
+| [![İngilizce arayüzde iki konuşmacı ve mikrofon için ayrı etiketler](docs/screenshots/live-en.png)](docs/screenshots/live-en.png) | [![Türkçe bir kaydın zaman damgalı metni ve dışa aktarma menüsü](docs/screenshots/audio-file.png)](docs/screenshots/audio-file.png) |
+
+*Görüntüler Duyum’dan alındı. Örnek konuşmalar yapay seslerle oluşturuldu.*
+
+Dosya ve kodek desteği macOS sürümüne bağlıdır. OGG, WebM veya MKV dosyanız açılmıyorsa sesi WAV ya da M4A olarak dışa aktarıp yeniden deneyin.
+
+| Amaç | **Dışa aktar** menüsü |
+| --- | --- |
+| Yazdırmak veya paylaşmak | **PDF** · Sayfa numaralı A4 belge |
+| Word veya TextEdit’te düzenlemek | **RTF** · Biçimlendirilmiş metin |
+| Düz metin olarak saklamak | **TXT** · Zaman damgalı satırlar |
+| Videoya altyazı eklemek | **SRT** · Başlangıç ve bitiş zamanları |
+
+PDF ve RTF’de konuşmacı etiketleri renkli ve kalındır. Konuşmalar arasında boşluk bırakılır. Metin 11 punto, zaman damgaları gridir.
+
+## Gizlilik
+
+Duyum transkripsiyon için sesi bir sunucuya göndermez. Canlı sesi kısa süreliğine bellekte işler. Ses, ekran görüntüsü veya kişisel ses profili kaydetmez.
+
+| Veri | Mac’inizdeki konumu |
+| --- | --- |
+| Transkriptler ve tercihler | `~/Library/Application Support/Duyum/` |
+| İndirilen tanıma modelleri | `~/.cache/huggingface/hub/` (varsayılan) |
+
+**Geçmişe otomatik kaydet** varsayılan olarak açıktır. Duyum tamamlanmış metni, zamanları, konuşmacı etiketlerini ve oturum bilgilerini okunabilir JSON dosyalarında saklar. **Geçmiş → Klasörü aç** ile kayıtları Finder’da görebilirsiniz. Bir kaydı kaldırmak için **Geçmiş**’te açıp **Sil**’e basın.
+
+Geçmişe eklemeden çalışmak için oturuma başlamadan önce **Ayarlar → Geçmişe otomatik kaydet** seçeneğini kapatın. Metni saklamak isterseniz ekranı değiştirmeden önce dışa aktarın.
 
 ## Geliştirme
 
-Uygulamayı kaynak koddan çalıştırmak için proje kökünde aşağıdaki komutları kullanın. Derleme dosyaları `work` klasöründe tutulur. Paket Python’u, React arayüzünü ve Sortformer modelini içerir. TinyASR çalışma zamanı Rust ile derlenir. Konuşma tanıma modelleri ilk kullanımda veya Ayarlar’dan indirilir.
+| Komut | İşlev |
+| --- | --- |
+| `bash install.sh` | Bağımlılıkları kurar, imzalama seçeneğini sorar ve Duyum’u yükler veya günceller. |
+| `bash package.sh` | Hazır geliştirme ortamında uygulamayı yeniden derler, mevcut yerel sertifikayla imzalar ve `/Applications/Duyum.app` kopyasını günceller. |
+| `bash build-pkg.sh` | Kurulu uygulamadan `work/dist/` altında ayrı bir `.pkg` üretir. |
 
-```bash
-mkdir -p work
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements.lock
-(cd ui && npm ci && npm run build)
-bash compile.sh
-.venv/bin/python app.py
-```
+[Geliştirici rehberi](docs/gelistirme.md) · [Testler](docs/gelistirme.md#testler) · [GitHub Actions ile sürüm yayımlama](docs/gelistirme.md#sürüm-yayımlama)
 
-İlk derlemede `build-tinyasr.sh` TinyASR’ın sabitlenmiş kaynak kodunu dil paketlerini almadan indirip derler. SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. `prepare_model.py`, Sortformer modelinin sabitlenmiş sürümünü `work/models` dizinine indirir. Bunlar Git geçmişinde yer almaz.
+## Lisans
 
-### Kalıcı imzayla yeniden derleme
-
-`bash package.sh` mevcut geliştirme ortamını ve Anahtar Zinciri’ndeki Duyum kimliğini kullanır. **Standart kurulum** için `bash install.sh --standard` kullanın.
-
-Kalıcı imzalama ile kurulum yaptıysanız Duyum’u **⌘Q** ile kapatıp proje kökünde çalıştırın.
-
-```bash
-bash package.sh
-```
-
-Betik sırasıyla şu işlemleri yapar.
-
-1. Uygulama simgesini oluşturur.
-2. React, Mantine ve Tailwind CSS arayüzünü derler.
-3. `bash compile.sh` ile TinyASR kütüphanesi, ses yakalama ve konuşmacı ayrıştırma için Swift yardımcılarını derler. Sortformer modeli eksikse indirir.
-4. PyInstaller ile Python kodunu, bağımlılıkları, arayüzü ve Sortformer modelini geçici bir klasörde paketler.
-5. Duyum’u ve iki Swift yardımcısını aynı yerel sertifikayla imzalar ve imzaları doğrular.
-6. Doğrulanan paketi tek işlemde Uygulamalar klasörüne yükler. Proje klasöründe ikinci bir `.app` kopyası bırakmaz.
-
-Derleme veya imza doğrulaması başarısız olursa kurulu sürüm korunur. Güncelleme, `~/Library/Application Support/Duyum/` klasöründeki **transkripsiyon geçmişine** dokunmaz ve macOS izinlerini sıfırlamaz.
-
-### GitHub Actions ile sürüm yayımlama
-
-[Release iş akışı](.github/workflows/release.yml), GitHub’a yeni bir `vX.Y.Z` etiketi gönderildiğinde çalışır. Örneğin `v1.5.2` etiketi uygulama sürümünü `1.5.2` olarak ayarlar. Yerel derlemeler varsayılan sürümü `VERSION` dosyasından alır. GitHub Actions bu değeri etiketle değiştirir. Her bölüm başında gereksiz sıfır olmayan bir tam sayı olmalıdır. Normal dal gönderimleri ve `v1.5.2-beta.1` gibi ön sürüm etiketleri yayın başlatmaz.
-
-1. Depoda GitHub Actions’ın etkin olduğundan ve iş akışlarının sürüm yayımlamasına izin verildiğinden emin olun. Etiketleyeceğiniz commit’in iş akışı dosyasını içerdiğini kontrol edin.
-2. Yayımlamak istediğiniz commit’i `main` dalına gönderin. Aşağıdaki örnekte `v1.5.2` yerine yeni ve kullanılmamış bir etiket seçin.
-
-   ```bash
-   git switch main
-   git push origin main
-   git tag -a v1.5.2 -m "Duyum v1.5.2"
-   git push origin refs/tags/v1.5.2
-   ```
-
-3. GitHub’da **Actions → Duyum Release** bölümünden ilerlemeyi izleyin. İşlem başarılı olunca **Releases** altında otomatik sürüm notları, `Duyum-1.5.2.pkg` ve `Duyum-1.5.2.pkg.sha256` yayımlanır.
-
-Derleme işi GitHub’ın Apple Silicon macOS ortamında Python 3.12, Node.js 24 ve Swift kullanır. Kilitli bağımlılıkları ve Sortformer modelini indirir. Standart kurulumla aynı ad-hoc imzalama yolunu kullanarak geçici dizinde bir uygulama oluşturur. Otomatik testlerden sonra paketi açarak sürüm numaralarını, uygulama imzasını, model dosyasını ve lisans bildirimlerini kontrol eder. Dahili derleme numarası, son manuel değer olan 9’a iş akışının çalıştırma numarası eklenerek belirlenir.
-
-Yalnızca yayın işi depoya yazma izni alır. Bu iş SHA-256 değerini ve etiketin hâlâ derlenen commit’i gösterdiğini doğrular. GitHub’ın sağladığı `GITHUB_TOKEN` kullanılır. Kişisel erişim belirteci veya Mac’inizdeki imzalama anahtarı gerekmez. Derleme ya da testler başarısız olursa sürüm yayımlanmaz. Aynı commit için geçici bir hata oluştuysa **Actions** üzerinden çalıştırmayı tekrarlayın. Kod değişikliği gerekiyorsa yeni bir etiket kullanın.
-
-Yerel `bash package.sh` komutu mevcut kalıcı imzayla Uygulamalar klasörünü güncellemeye devam eder. GitHub Actions, yerel uygulamanızı ve Anahtar Zinciri’nizi değiştirmez.
-
-### Ayrı bir .pkg kurulum dosyası oluşturma
-
-```bash
-bash build-pkg.sh
-```
-
-Bu komut `/Applications/Duyum.app` içindeki sürümü paketler. Kaynak kodu derlemez ve kurulu uygulamayı değiştirmez. Farklı bir uygulama kopyası için `bash build-pkg.sh "/klasör/Duyum.app"` çalıştırabilirsiniz.
-
-Lisans bildirimlerinin güncel pakete girmesi için önce uygulamayı güncel kaynak koddan derleyin. Finder’da **Duyum.app → Paket İçeriğini Göster → Contents → Resources** yolundan `LICENSE`, `THIRD_PARTY_NOTICES.md` ve `licenses/` klasörüne ulaşabilirsiniz. Uygulamayı paylaşırken bu dosyaları koruyun.
-
-Çıktı `work/dist/Duyum-<sürüm>.pkg` dosyasıdır. Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter onayı yoktur.
-
-### İmzalama ve macOS izinleri
-
-Kalıcı kurulumda `install.sh`, ilk imzalama için `setup-signing.sh` betiğini çağırır. Bu betik **Duyum Local Code Signing** adlı on yıllık bir sertifika oluşturur. Özel anahtar dışa aktarılamaz. Güncellemelerde kullanılacağı için bu kimliği Anahtar Zinciri’nden silmeyin. İmzalama kuralı, uygulama kimliğini (`local.duyum.transcript`) ve sertifikayı birlikte doğrular.
-
-Canlı kullanımda Uygulamalar klasöründeki Duyum’u açın. Ekran ve sistem sesi izni açık göründüğü hâlde erişim reddedilirse Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı listesinden eski kaydı kaldırın. Uygulamalar klasöründeki Duyum’u ekleyip yeniden açın.
-
-### Proje yapısı
-
-- `Capture.swift` ScreenCaptureKit ile sistem sesi ve isteğe bağlı mikrofonu alır. Görüntü çıkışı eklenmez. Canlı ses ve dosyalar için ortak `AVAudioConverter` kodu sesi 16 kHz mono Float32 PCM’e dönüştürür.
-- `FileAudio.swift` ses dosyalarını `AVAudioFile`, videoların ilk ses parçasını `AVAssetReader` ile okur. Süreyi ve ardından dönüştürülen ses parçalarını bellekte Python’a aktarır.
-- `speakers.py` sistem sesini kısa parçalar halinde Swift yardımcısına aktarır ve konuşmacı değişimlerini seçilen motora iletir. Mikrofon bu modelden geçmez.
-- `Speakers/` [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/v0.18.8) ve [Sortformer v2.1](https://huggingface.co/FluidInference/diar-streaming-sortformer-coreml) kullanır. Core ML için CPU ve Neural Engine seçilmiştir. Ana programla iletişim bellek içi borulardan yapılır.
-- `engine.py` konuşma algılamayı ve seçilen motorun yüklenmesini yönetir.
-- `tiny_asr.py` dil paketlerinin bütünlüğünü denetler. Canlı taslaklarda konuşmacı başına ayrı akış tutar ve duraklamada konuşma parçasının tamamını yeniden işler.
-- `app.py` PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir.
-- `ui/src` React, Mantine UI ve Tailwind CSS arayüzünü içerir.
-- `vad.onnx` WhisperLiveKit ile sağlanan Silero VAD 16 kHz modelidir. [Silero VAD](https://github.com/snakers4/silero-vad) · [MLX Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) · [Whisper Large v3 Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo)
-
-## Kontroller
-
-Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Samantha ve Daniel seslerini doğrudan belleğe üretir. Dosya testi için önce `bash compile.sh` çalıştırın. Bu test geçici klasörde yapay sesler üretir ve iş bitince klasörü siler.
-
-```bash
-export PYTHONPATH=.
-.venv/bin/python tests/check.py
-.venv/bin/python tests/test_asr.py
-.venv/bin/python tests/test_live_modes.py
-node --test tests/transcript.test.mjs
-.venv/bin/python tests/test_file_audio.py
-.venv/bin/python tests/test_speakers.py
-# Yalnızca kalıcı imzalama ile kurduysanız çalıştırın
-.venv/bin/python tests/test_install_macos.py
-swiftc -module-cache-path "$(cd work && pwd -P)/SwiftModules" tests/Voice.swift -o work/Voice
-.venv/bin/python tests/test_stream_model.py
-.venv/bin/python tests/test_integration.py /Applications/Duyum.app
-```
-
-Kurulum ve entegrasyon testleri için önce paketi derleyin. Kurulum testi, uygulamanın ve yardımcıların imzalarını salt okunur olarak doğrular. Entegrasyon testi, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanarak iki canlı modu da sınar. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.
+Duyum’un kaynak kodu ve arayüzü [MIT lisansı](LICENSE) ile yayımlanır. Modellerin ve bağımlılıkların lisansları [üçüncü taraf bildirimlerinde](THIRD_PARTY_NOTICES.md) yer alır.
