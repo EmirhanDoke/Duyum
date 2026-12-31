@@ -4,7 +4,7 @@ Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını 
 
 ## Başlarken
 
-macOS 15 veya üzeri yüklü Mac’inizde proje klasöründeki **Duyum.app** dosyasına çift tıklayın. Terminal veya tarayıcı gerekmez. Paket bu Mac için yerel olarak imzalandı. Başka Mac’lere dağıtım için Apple noter onayı alınmadı.
+macOS 15 veya üzeri yüklü Mac’inizde Uygulamalar klasöründeki **Duyum.app** dosyasına çift tıklayın. Terminal veya tarayıcı gerekmez. Paket bu Mac için yerel olarak imzalandı. Başka Mac’lere dağıtım için Apple noter onayı alınmadı.
 
 Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir.
 
@@ -51,7 +51,19 @@ bash compile.sh
 
 İlk derlemede SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. `prepare_model.py`, Sortformer modelinin sabitlenmiş sürümünü `work/models` dizinine indirir. Bunlar Git geçmişinde yer almaz.
 
-Uygulama paketini yeniden oluşturmak için `bash package.sh` çalıştırın. Çıktı `work/dist/Duyum.app` olur. Canlı kullanımda izinlerin Duyum adına görünmesi için paketli sürümü tercih edin.
+### Derleme ve güncelleme
+
+Duyum’u ⌘Q ile kapatıp proje kökünde şu komutu çalıştırın.
+
+```bash
+bash package.sh
+```
+
+Bu komut React arayüzünü ve Swift yardımcılarını derler. Paketi geçici bir klasörde hazırlar, Duyum’u ve iki yardımcı programı imzalar ve doğrular. Ardından **`/Applications/Duyum.app`** dosyasını tek işlemde günceller. Derleme veya doğrulama başarısız olursa kurulu sürüm korunur. Proje içinde ek bir uygulama kopyası kalmaz. `bash compile.sh` yalnızca geliştirme için yardımcıları ve modeli hazırlar.
+
+Bu Mac’te **Duyum Local Code Signing** kimliği giriş anahtar zincirinde hazırdır. Yeni bir Mac’te ilk paketlemeden önce bir kez `bash setup-signing.sh` çalıştırın. Betik on yıllık yerel bir kod imzalama sertifikası oluşturur. Özel anahtar dışa aktarılamaz. Anahtarı silmeyin. Derleme kimliği bulamazsa veya kurulu sertifikayla eşleşmezse durur.
+
+macOS’un güncellemeleri tanıması için Duyum’un imzalama kuralı sabit uygulama kimliğini (`local.duyum.transcript`) ve sertifikayı birlikte doğrular. Eski sürümden geçişte ilk canlı kullanım için **Ekran ve Sistem Sesi Kaydı** iznini, kendi sesinizi de seçtiyseniz **Mikrofon** iznini tekrar vermeniz gerekebilir. Eski izin açık göründüğü hâlde erişim reddedilirse ilgili listeden Duyum’u kaldırıp Uygulamalar klasöründeki sürümü ekleyin ve yeniden açın. Derleme betiği izinleri sıfırlamaz. Canlı kullanımda paketli uygulamayı açın.
 
 ### Proje yapısı
 
@@ -71,9 +83,10 @@ Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Sa
 export PYTHONPATH=.
 .venv/bin/python tests/check.py
 .venv/bin/python tests/test_speakers.py
+.venv/bin/python tests/test_install_macos.py
 swiftc -module-cache-path "$(cd work && pwd -P)/SwiftModules" tests/Voice.swift -o work/Voice
 .venv/bin/python tests/test_stream_model.py
-.venv/bin/python tests/test_integration.py work/dist/Duyum.app
+.venv/bin/python tests/test_integration.py /Applications/Duyum.app
 ```
 
-Son test için önce paketi derleyin. Test, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanır. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.
+Kurulum ve entegrasyon testleri için önce paketi derleyin. Kurulum testi, uygulamanın ve yardımcıların imzalarını salt okunur olarak doğrular. Test, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanır. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.

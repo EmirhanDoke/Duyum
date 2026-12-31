@@ -90,8 +90,10 @@ final class Sink: NSObject, SCStreamOutput, SCStreamDelegate {
             // Ready marker. No screen/video output is registered.
             queue.sync { FileHandle.standardOutput.write(Data(repeating: 0, count: 16)) }
             while true { try await Task.sleep(nanoseconds: 10_000_000_000); withExtendedLifetime((sink, stream)) {} }
+        } catch let error as SCStreamError where error.code == .userDeclined {
+            fail("Sistem sesi erişimi kapalı. Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünde Duyum’a izin verip uygulamayı yeniden açın. İzin zaten açıksa eski kaydı kaldırıp Uygulamalar klasöründeki Duyum’u ekleyin.")
         } catch {
-            fail("Sistem sesi alınamadı. Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünden izin verip uygulamayı yeniden açın. " + error.localizedDescription)
+            fail("Sistem sesi alınamadı. " + error.localizedDescription)
         }
     }
 }
