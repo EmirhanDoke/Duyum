@@ -1,7 +1,7 @@
 """Exercise the real streaming model with two system voices, never write audio to a file."""
 from pathlib import Path
 import subprocess
-from speakers import LiveSpeakers
+from core.speakers import LiveSpeakers
 
 def fixture():
     for name, phrase in [

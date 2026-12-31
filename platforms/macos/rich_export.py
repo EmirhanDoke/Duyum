@@ -4,7 +4,7 @@ import AppKit as A
 import Quartz as Q
 import objc
 
-from ui_messages import source
+from core.ui_messages import source
 
 # Print-friendly equivalents of the live speaker colors, independent of window theme.
 COLORS = {

@@ -5,7 +5,7 @@ from huggingface_hub import snapshot_download
 MODEL = 'Sortformer_v2.1.mlmodelc'
 REV = 'ae9a27ab45dc0aa3abede7d2d6bad2b7a69aa6d1'
 if __name__ == '__main__':
-    directory = Path(__file__).resolve().parent / 'work' / 'models'
+    directory = Path(__file__).resolve().parents[2] / 'work' / 'models'
     snapshot_download('FluidInference/diar-streaming-sortformer-coreml',
                       revision=REV, allow_patterns=[MODEL+'/*'], local_dir=directory)
     root = directory / MODEL

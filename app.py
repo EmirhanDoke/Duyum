@@ -1,6 +1,12 @@
 if __name__ == '__main__':
     from multiprocessing import freeze_support
     freeze_support()
+    # Windows GUI builds have no console. Libraries use these streams for progress.
+    import os, sys
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, 'w', encoding='utf-8')
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, 'w', encoding='utf-8')
 
 from bisect import bisect_right
 from collections import deque
@@ -9,75 +15,33 @@ from html import escape
 from pathlib import Path
 from contextlib import closing
 from functools import partial
-import ctypes
 import json
 import os
-import re
 import subprocess
 import sys
 import threading
 import time
 import uuid
 import webview
-import engine as audio
-from speakers import LiveSpeakers
-from ui_messages import message, source
+from core import engine as audio
+from core.history import History
+from core.paths import DEFAULT_ENGINE, WINDOWS
+from core.speakers import LiveSpeakers
+from core.transcription import render, stamp
+from core.ui_messages import message
 
-LIB = Path.home() / 'Library/Application Support/Duyum'
+if WINDOWS:
+    from platforms.windows import desktop
+else:
+    from platforms.macos import desktop
+
+LIB = desktop.LIB
+app_version = desktop.app_version
 TYPES = 'Ses ve video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.aiff;*.aif;*.caf;*.mp4;*.mov;*.m4v;*.webm;*.mkv)'
 LANGS = ('tr','auto','en','de','es','fr','it','ru','ar','nl','ja','zh')
 
 THEMES = {'light': '#f5f6fa', 'dim': '#303440', 'dark': '#111218'}
 MIN_SIZE = (435, 315)
-
-# Darwin sys/resource.h, RUSAGE_INFO_V0. The footprint includes compressed memory.
-class _Usage(ctypes.Structure):
-    _fields_ = [('uuid', ctypes.c_uint8 * 16)] + [
-        (name, ctypes.c_uint64) for name in (
-            'user', 'system', 'idle_wakes', 'interrupt_wakes', 'pageins',
-            'wired', 'resident', 'footprint', 'start', 'exit')
-    ]
-
-
-def _memory_bytes():
-    proc = ctypes.CDLL('/usr/lib/libproc.dylib')
-    pid = os.getpid()
-    children = (ctypes.c_int * 64)()
-    count = proc.proc_listchildpids(pid, children, ctypes.sizeof(children))
-    usage = _Usage()
-    if proc.proc_pid_rusage(pid, 0, ctypes.byref(usage)) != 0:
-        return None
-    total = usage.footprint
-    for child in children[:max(0, count)]:
-        if child > 0 and proc.proc_pid_rusage(child, 0, ctypes.byref(usage)) == 0:
-            total += usage.footprint
-    return total
-
-
-def app_version():
-    if getattr(sys, 'frozen', False):
-        from Foundation import NSBundle
-        return NSBundle.mainBundle().objectForInfoDictionaryKey_('CFBundleShortVersionString')
-    return os.environ.get('DUYUM_VERSION') or (audio.ROOT / 'VERSION').read_text().strip()
-
-
-def stamp(seconds, subtitle=False):
-    t, ms = divmod(max(0,round(seconds * 1000)),1000)
-    h,t = divmod(t,3600)
-    return f'{h:02}:{t//60:02}:{t%60:02}' + (f',{ms:03}' if subtitle else '')
-
-def subtitle(row, language='tr'):
-    label = row['src']
-    return (source(label, language) + ' · ' if label == 'Sen' or label.startswith('Kişi ') else '') + row['text']
-
-def render(rows, fmt, language='tr'):
-    if fmt in ('pdf', 'rtf'):
-        from rich_export import rich_export
-        entries = ((r['src'], stamp(r['start']), r['text']) for r in rows)
-        return rich_export(entries, fmt, language)
-    if fmt == 'srt':
-        return '\n\n'.join(f"{i}\n{stamp(r['start'],True)} --> {stamp(r['end'],True)}\n{subtitle(r, language)}" for i,r in enumerate(rows,1))+'\n'
-    return '\n'.join(f"[{stamp(r['start'])}] {source(r['src'], language)} · {r['text']}" for r in rows)
 
 def chosen(value):
     return value if isinstance(value,str) else str(value[0])
@@ -85,18 +49,19 @@ def chosen(value):
 class Bridge:
     def __init__(self, folder=LIB):
         self._folder = folder
+        self._history = History(folder)
         try:
-            saved = (folder / '.ui-language').read_text().strip()
+            saved = (folder / '.ui-language').read_text(encoding='utf-8').strip()
         except (OSError, UnicodeError):
             saved = None
         self._ui_language = 'en' if saved == 'en' else 'tr'
         self._lock = threading.RLock()
         self._downloading = False
         try:
-            engine = (folder / '.engine').read_text().strip()
+            engine = (folder / '.engine').read_text(encoding='utf-8').strip()
         except (OSError, UnicodeError):
             engine = None
-        self._engine = 'tinyasr' if engine == 'tinyasr' else 'whisper'
+        self._engine = engine if engine in ('tinyasr', 'whisper') else DEFAULT_ENGINE
         self._file = None
         self._window = None
         self._stop = threading.Event()
@@ -135,14 +100,15 @@ class Bridge:
             return self._messages()
 
     def _html(self):
-        html = (audio.ROOT / 'ui/dist/index.html').read_text()
+        html = (audio.ROOT / 'ui/dist/index.html').read_text(encoding='utf-8')
         attrs = f'lang="{self._ui_language}" data-theme="{self._theme()}" data-live-mode="{self._live_mode()}"'
         attrs += f' data-version="{escape(app_version())}"'
         attrs += f' data-engine="{self._engine}"'
+        attrs += ' data-platform="windows"' if WINDOWS else ' data-platform="macos"'
         return html.replace('<html lang="tr"', f'<html {attrs}', 1)
 
     def memory_bytes(self):
-        return _memory_bytes()
+        return desktop.memory_bytes()
 
     def _check_language(self, lang):
         if lang not in LANGS or (self._engine == 'tinyasr' and lang == 'auto'):
@@ -182,7 +148,7 @@ class Bridge:
 
     def _live_mode(self):
         try:
-            if (self._folder / '.live-mode').read_text().strip() == 'optimized':
+            if (self._folder / '.live-mode').read_text(encoding='utf-8').strip() == 'optimized':
                 return 'optimized'
         except (OSError, UnicodeError):
             pass
@@ -199,7 +165,7 @@ class Bridge:
 
     def _theme(self):
         try:
-            name = (self._folder / '.theme').read_text().strip()
+            name = (self._folder / '.theme').read_text(encoding='utf-8').strip()
             if name in THEMES:
                 return name
         except (OSError, UnicodeError):
@@ -209,16 +175,7 @@ class Bridge:
     def _window_theme(self, name):
         if not self._window or not self._window.native:
             return
-        import AppKit
-        def apply():
-            window = self._window.native
-            appearance = AppKit.NSAppearanceNameAqua if name == 'light' else AppKit.NSAppearanceNameDarkAqua
-            window.setAppearance_(AppKit.NSAppearance.appearanceNamed_(appearance))
-            rgb = bytes.fromhex(THEMES[name][1:])
-            window.setBackgroundColor_(AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(
-                rgb[0]/255, rgb[1]/255, rgb[2]/255, 1))
-            window.setTitlebarAppearsTransparent_(True)
-        AppKit.NSOperationQueue.mainQueue().addOperationWithBlock_(apply)
+        desktop.window_theme(self._window.native, name, THEMES[name])
 
     def set_theme(self, name):
         if name not in THEMES:
@@ -230,9 +187,9 @@ class Bridge:
     def open_history_folder(self):
         try:
             self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            subprocess.run(['/usr/bin/open', self._folder], check=True)
+            desktop.open_folder(self._folder)
         except (OSError, subprocess.CalledProcessError) as exc:
-            raise RuntimeError(self._text('Geçmiş klasörü Finder’da açılamadı.')) from exc
+            raise RuntimeError(self._text('Geçmiş klasörü açılamadı.')) from exc
 
     def choose(self):
         if self._busy:
@@ -249,7 +206,7 @@ class Bridge:
             if self._busy or self._downloading or kind not in ('live','file'):
                 raise ValueError(self._text('Oturum başlatılamadı.'))
             if speakers is None:
-                speakers = kind == 'live'
+                speakers = kind == 'live' and not WINDOWS
             path = self._file if kind == 'file' else None
             if kind == 'file' and (not path or not path.is_file()):
                 raise ValueError(self._text('Ses dosyasını yeniden seçin.'))
@@ -374,11 +331,7 @@ class Bridge:
                 cancelled = self._stop.is_set() and (path or not received)
                 if save and self._rows and not cancelled and not (path and self._error):
                     try:
-                        self._folder.mkdir(mode=0o700,parents=True,exist_ok=True)
-                        target = self._folder / (self._meta['id']+'.json')
-                        tmp = target.with_suffix('.tmp')
-                        tmp.write_text(json.dumps(dict(self._meta,rows=self._rows,seconds=self._elapsed),ensure_ascii=False))
-                        tmp.replace(target)
+                        self._history.save(self._meta, self._rows, self._elapsed)
                     except OSError:
                         self._error = 'Geçmişe kaydedilemedi. Metni dışa aktarabilirsiniz.'
                 self._status = 'error' if self._error else ('cancelled' if cancelled else 'done')
@@ -445,26 +398,20 @@ class Bridge:
                 result['rows'] = sorted([*self._rows,*self._draft.values()],key=lambda r:r['start'])
             return result
 
-    def _path(self, key):
-        if not re.fullmatch('[0-9a-f]{32}',key):
-            raise ValueError(self._text('Geçersiz kayıt.'))
-        return self._folder / (key+'.json')
-
     def history(self):
-        items = []
-        for p in self._folder.glob('*.json'):
-            try:
-                doc = self.read(p.stem)
-                items.append({k:doc[k] for k in ('title','date','id','kind','seconds','lang')})
-            except (OSError,ValueError,KeyError):
-                continue
-        return sorted(items,key=lambda d:d['date'],reverse=True)
+        return self._history.history()
 
     def read(self, key):
-        return json.loads(self._path(key).read_text())
+        try:
+            return self._history.read(key)
+        except ValueError as exc:
+            raise ValueError(self._text('Geçersiz kayıt.')) from exc
 
-    def remove(self,key):
-        self._path(key).unlink(missing_ok=True)
+    def remove(self, key):
+        try:
+            self._history.remove(key)
+        except ValueError as exc:
+            raise ValueError(self._text('Geçersiz kayıt.')) from exc
 
     def _snapshot(self, key):
         with self._lock:
@@ -476,11 +423,7 @@ class Bridge:
         return render(rows, fmt, language)
 
     def copy(self,key):
-        import AppKit
-        board = AppKit.NSPasteboard.generalPasteboard()
-        text = self._content(key,'txt')
-        board.clearContents()
-        return bool(board.setString_forType_(text, AppKit.NSPasteboardTypeString))
+        return desktop.copy(self._content(key, 'txt'))
 
     def export(self,key,fmt):
         if fmt not in ('txt', 'srt', 'pdf', 'rtf'):
@@ -503,6 +446,17 @@ class Bridge:
 
 def main():
     os.umask(0o077)
+    if len(sys.argv) == 5 and sys.argv[1] == '--check-file':
+        # A packaged smoke test must not read or change user preferences.
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            api = Bridge(Path(folder))
+            api.set_engine(sys.argv[3])
+            api._file = Path(sys.argv[2]).resolve()
+            api.start('file', sys.argv[4], False, False, False)
+            api._thread.join()
+            print(json.dumps(api.state(), ensure_ascii=False), flush=True)
+            sys.exit(int(bool(api._error) or not api._rows))
     api = Bridge()
     if len(sys.argv)==3 and sys.argv[1]=='--check-file':
         api._file=Path(sys.argv[2]).resolve()
@@ -516,7 +470,7 @@ def main():
     api._window = win
     win.events.before_show += lambda: api._window_theme(theme)
     win.events.closed += api._close
-    webview.start(gui='cocoa',localization=api._localization())
+    webview.start(gui='edgechromium' if WINDOWS else 'cocoa',localization=api._localization())
 
 if __name__ == '__main__':
     main()

@@ -22,6 +22,12 @@ Duyum, NVIDIA’nın [diar_streaming_sortformer_4spk-v2.1](https://huggingface.c
 
 [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) çalışma zamanı kaynak koddan derlenir. [Telegram Messenger TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) dil paketleri [Apache 2.0](licenses/TinyASR.txt) ile sunulur. Seçilen dil paketiyle birlikte TinyASR'ın kullandığı ayrı Silero VAD dosyası da indirilir. [Silero Team MIT bildirimi](licenses/Silero-VAD.txt) uygulama paketinde yer alır.
 
+### Windows x64
+
+Windows sürümünde [whisper.cpp](https://github.com/ggml-org/whisper.cpp) ([MIT](licenses/whisper.cpp.txt)) ve [pywhispercpp](https://github.com/absadiki/pywhispercpp) kullanılır. İsteğe bağlı [Whisper Large v3 Turbo Q5_0](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin), [OpenAI Whisper](licenses/OpenAI-Whisper.txt) modelinin nicemlenmiş sürümüdür.
+
+Konuşmacı ayrımı etkinleştirildiğinde NVIDIA modelinin [ardaminsin tarafından dönüştürülen ONNX sürümü](https://huggingface.co/ardaminsin/diar_streaming_sortformer_4spk-v2.1-onnx/tree/a274d1d4033c58f9ba508a4189ecc79995a8d55d) indirilir. [NVIDIA Open Model License](licenses/NVIDIA-Open-Model-License.txt) geçerlidir. Ses girişinde [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch) ve [python-soxr](https://github.com/dofuuz/python-soxr), belge çıktılarında [ReportLab](https://www.reportlab.com/) kullanılır. Dağıtımların içerdiği lisans metinleri uygulamanın licenses/python dizinine eklenir.
+
 ## Uygulama bileşenleri
 
 | Bileşen | Kullanım | Lisans veya bildirim |

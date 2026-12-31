@@ -76,7 +76,7 @@ def main():
     # A private, unindexed staging directory keeps partial builds out of Spotlight.
     with TemporaryDirectory(dir='/private/tmp', prefix='duyum-', suffix='.noindex') as tmp:
         subprocess.run([sys.executable, '-m', 'PyInstaller', '--distpath', tmp,
-                        '--workpath', ROOT / 'work/freeze', '--noconfirm', 'Duyum.spec'],
+                        '--workpath', ROOT / 'work/freeze', '--noconfirm', 'platforms/macos/Duyum.spec'],
                        cwd=ROOT, check=True)
         staged = Path(tmp) / APP.name
         for name, suffix in HELPERS.items():

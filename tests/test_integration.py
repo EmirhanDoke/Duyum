@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import sys
 import app
-import speakers
+from platforms.macos import speakers
 from test_stream_model import fixture
 
 
@@ -41,7 +41,7 @@ if __name__ == '__main__':
             assert state['status']=='done' and not state['warning'],state
             import mlx.core as mx
             assert mx.get_cache_memory() == 0, 'Unused MLX buffers remained after stop'
-            assert mx.set_cache_limit(app.audio.MLX_CACHE_LIMIT) == app.audio.MLX_CACHE_LIMIT
+            assert mx.set_cache_limit(app.audio.whisper.MLX_CACHE_LIMIT) == app.audio.whisper.MLX_CACHE_LIMIT
             print(app.render(state['rows'],'txt'),flush=True)
             assert [r['src'] for r in state['rows']]==['Kişi 1','Kişi 2','Kişi 1','Sen']
             saved, = api.history()

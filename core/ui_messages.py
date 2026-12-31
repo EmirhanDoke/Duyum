@@ -3,6 +3,9 @@
 SOURCES = {'Sen': 'You', 'Sistem': 'System', 'Mikrofon': 'Microphone', 'Dosya': 'File'}
 
 MESSAGES = {
+    'Varsayılan ses çıkışı açılamadı.': 'Could not open the default output device.',
+    'Mikrofon açılamadı. Windows gizlilik ayarlarını kontrol edin.': 'Could not open the microphone. Check Windows privacy settings.',
+    'Sortformer çalıştırılamadı.': 'Could not run Sortformer.',
     'Konuşma dilini seçin.': 'Select the spoken language.',
     'Tanıma motoru değiştirilemedi.': 'Could not switch the recognition engine.',
     'Önce geçerli işlemin bitmesini bekleyin.': 'Wait for the current operation to finish.',
@@ -12,7 +15,7 @@ MESSAGES = {
     'Geçersiz çalışma modu.': 'Invalid transcription mode.',
     'Modu değiştirmek için önce oturumu durdurun.': 'Stop the session before changing modes.',
     'Geçersiz tema.': 'Invalid theme.',
-    'Geçmiş klasörü Finder’da açılamadı.': 'Could not open the history folder in Finder.',
+    'Geçmiş klasörü açılamadı.': 'Could not open the history folder.',
     'Oturum başlatılamadı.': 'Could not start the session.',
     'Ses dosyasını yeniden seçin.': 'Please select the audio file again.',
     'Ses işlenemedi.': 'Could not process audio.',

@@ -46,7 +46,7 @@ Aşağıdaki komutlar geliştirme ortamını hazırlar ve uygulamayı proje klas
 ```bash
 mkdir -p work
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements.lock
+uv pip install --python .venv/bin/python -r requirements-macos.lock
 (cd ui && npm ci && npm run build)
 bash compile.sh
 .venv/bin/python app.py
@@ -54,7 +54,7 @@ bash compile.sh
 
 [compile.sh](../compile.sh), Swift yardımcılarını ve Rust kütüphanesini derler. İlk çalıştırmada [build-tinyasr.sh](../build-tinyasr.sh) yalnızca sabitlenmiş TinyASR kaynaklarını alır. SwiftPM, FluidAudio 0.18.8’i getirir. [prepare_model.py](../prepare_model.py), eksikse Sortformer v2.1’i `work/models` altına indirir.
 
-Silero VAD ve Sortformer uygulamaya dahildir. Whisper ve TinyASR tanıma modellerini Ayarlar’dan veya ilk kullanımda indirirsiniz. Geliştirme ortamında `mlx-whisper` bağımlılığı olarak bulunan PyTorch, [Duyum.spec](../Duyum.spec) ile uygulama paketinin dışında tutulur.
+Silero VAD ve Sortformer uygulamaya dahildir. Whisper ve TinyASR tanıma modellerini Ayarlar’dan veya ilk kullanımda indirirsiniz. Geliştirme ortamında `mlx-whisper` bağımlılığı olarak bulunan PyTorch, [Duyum.spec](../platforms/macos/Duyum.spec) ile uygulama paketinin dışında tutulur.
 
 ### Kalıcı imzayla yeniden derleme
 
@@ -82,10 +82,10 @@ Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter ona
 
 | Aşama | Uygulama |
 | --- | --- |
-| Ses girişi | [Capture.swift](../Capture.swift) sistem sesini ve isteğe bağlı mikrofonu ScreenCaptureKit ile alır. Görüntü çıkışı eklemez. [FileAudio.swift](../FileAudio.swift) ses dosyalarında AVAudioFile, videoların ilk ses parçasında AVAssetReader kullanır. AVAudioConverter sesi 16 kHz mono Float32 PCM’e dönüştürür. |
-| Konuşmacılar | [speakers.py](../speakers.py) sistem sesini veya dosyadan çözülen sesi bellek içi borularla [Swift yardımcısına](../Speakers/) aktarır. FluidAudio ve Sortformer v2.1, Core ML üzerinden CPU ve Neural Engine kullanır. Mikrofon ayrı işlenir. Dosyalarda yalnızca kesinleşen bölümler seçili motora iletilir. Oturum bitince yardımcı kapanır. |
-| Konuşma algılama | [engine.py](../engine.py), Silero VAD ile konuşma sınırlarını bulur. Standart ve Optimize modları aynı bitiş kurallarını kullanır. |
-| Metne çevirme | [engine.py](../engine.py) MLX Whisper’ı yönetir. [tiny_asr.py](../tiny_asr.py) dil paketlerinin bütünlüğünü denetler ve TinyASR için kaynak başına ayrı akış tutar. |
+| Ses girişi | [Capture.swift](../platforms/macos/Capture.swift) sistem sesini ve isteğe bağlı mikrofonu ScreenCaptureKit ile alır. Görüntü çıkışı eklemez. [FileAudio.swift](../platforms/macos/FileAudio.swift) ses dosyalarında AVAudioFile, videoların ilk ses parçasında AVAssetReader kullanır. AVAudioConverter sesi 16 kHz mono Float32 PCM’e dönüştürür. |
+| Konuşmacılar | [speakers.py](../core/speakers.py) sistem sesini veya dosyadan çözülen sesi bellek içi borularla [Swift yardımcısına](../platforms/macos/Speakers/) aktarır. FluidAudio ve Sortformer v2.1, Core ML üzerinden CPU ve Neural Engine kullanır. Mikrofon ayrı işlenir. Dosyalarda yalnızca kesinleşen bölümler seçili motora iletilir. Oturum bitince yardımcı kapanır. |
+| Konuşma algılama | [engine.py](../core/engine.py), Silero VAD ile konuşma sınırlarını bulur. Standart ve Optimize modları aynı bitiş kurallarını kullanır. |
+| Metne çevirme | [engine.py](../core/engine.py) MLX Whisper’ı yönetir. [tiny_asr.py](../core/tiny_asr.py) dil paketlerinin bütünlüğünü denetler ve TinyASR için kaynak başına ayrı akış tutar. |
 | Arayüz | [app.py](../app.py) PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir. [React, Mantine ve Tailwind CSS arayüzü](../ui/src/) yeni satırları ve geçici taslakları mevcut metne ekler. |
 
 **Optimize modda** ses analizi ve tanıma paralel çalışır. Yoğunlukta yalnızca en yeni taslak bekler ve kesinleşen bölümler önce işlenir. Whisper uzun konuşmalarda son 6 saniyeyi önceki taslakla ortak kelimeler üzerinden birleştirir. Eşleşme belirsizse mevcut taslak görünür kalır ve sonraki istekte bölümün tamamı yeniden işlenir. TinyASR taslaklara yalnızca yeni sesi ekler. İki motor da metni kesinleştirirken konuşma bölümünün tamamını kullanır.

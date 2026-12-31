@@ -125,6 +125,23 @@ const speech = {
   nl: ['Felemenkçe', 'Dutch'], ja: ['Japonca', 'Japanese'], zh: ['Çince', 'Chinese'],
 }
 
+if (document.documentElement.dataset.platform === 'windows') {
+  Object.assign(strings, {
+    allowAudio: ['Varsayılan ses aygıtı açılıyor.', 'Opening the default audio device.'],
+    smallHint: ['TinyASR seçtiğiniz dil paketini kullanır. Otomatik dil algılama için whisper.cpp’yi seçin.', 'TinyASR uses the selected language pack. For automatic language detection, select whisper.cpp.'],
+    saveHint: ['Tamamlanan metinleri yalnızca bu bilgisayarda tutar.', 'Keeps completed transcripts on this PC only.'],
+    modelHint: ['Model bilgisayarınızda çalışır. İlk indirmeden sonra çevrimdışı kullanabilirsiniz.', 'Models run on your PC. You can transcribe offline after the first download.'],
+    deleteHint: ['Bu metin Duyum geçmişinden kalıcı olarak silinecek.', 'This will permanently remove the transcript from Duyum’s history.'],
+    permissions: ['Windows ses ayarları', 'Windows audio settings'],
+    permissionsHelp: ['Toplantı uygulamasında Windows’un varsayılan çıkışını seçin. Mikrofon için Ayarlar → Gizlilik ve güvenlik → Mikrofon bölümünden masaüstü uygulamalarına izin verin.', 'Use the Windows default output in your meeting app. For the microphone, allow desktop apps under Settings → Privacy & security → Microphone.'],
+  })
+  strings.speakersHint = strings.speakersHint.map((text, i) => text + (i
+    ? ' First use downloads about 492 MB.'
+    : ' İlk kullanımda yaklaşık 492 MB indirilir.'))
+  status.permission = ['Ses aygıtı açılıyor', 'Opening audio device']
+  status.speakers = ['Kişi ayrımı hazırlanıyor · İlk kullanımda 492 MB indirilir', 'Preparing speaker labels · 492 MB on first use']
+}
+
 function dictionary(language) {
   const en = language === 'en'
   const pick = pairs => Object.fromEntries(Object.entries(pairs).map(([key, values]) => [key, values[en ? 1 : 0]]))

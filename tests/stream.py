@@ -5,7 +5,8 @@ import sys
 from types import SimpleNamespace
 import queue
 import threading
-from engine import packets, Track, load_engine, decode
+from platforms.macos.capture import packets
+from core.engine import Track, load_engine, decode
 
 data = Path(sys.argv[1]).read_bytes()
 out = queue.Queue()

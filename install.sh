@@ -105,7 +105,7 @@ fi
 [[ -f .venv/pyvenv.cfg && -x .venv/bin/python ]] || fail 'Mevcut .venv geçersiz. Klasör korundu.'
 .venv/bin/python -c 'import sys, platform; sys.exit(sys.version_info[:2] != (3, 12) or platform.machine() != "arm64" or sys.prefix == sys.base_prefix)' ||
     fail 'Mevcut .venv, Apple Silicon için Python 3.12 ortamı olmalı.'
-uv pip install --python .venv/bin/python -r requirements.lock
+uv pip install --python .venv/bin/python -r requirements-macos.lock
 (cd ui && npm ci --no-audit --no-fund)
 
 if [[ $mode == persistent ]]; then

@@ -50,3 +50,14 @@ models/
 *.vtt
 transcripts/
 recordings/
+
+# Windows build outputs and local model files
+Thumbs.db
+Desktop.ini
+.vs/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.msi
+ggml-*.bin

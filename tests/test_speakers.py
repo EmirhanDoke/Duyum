@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 import app
-from speakers import BLOCK, LiveSpeakers, SpeakerError, Worker
+from core.speakers import BLOCK, LiveSpeakers, SpeakerError, Worker
 
 
 class Frames:
@@ -69,10 +69,11 @@ class SpeakerTests(unittest.TestCase):
         self.assertEqual(found[-1][0],'Sistem')
         self.assertEqual(b''.join(b for k,b in found),data)
 
+    @unittest.skipIf(app.WINDOWS, 'Swift helper')
     def test_cancel_while_loading(self):
         stop=threading.Event()
         stop.set()
-        with patch('speakers.subprocess.Popen') as spawn:
+        with patch('platforms.macos.speakers.subprocess.Popen') as spawn:
             with self.assertRaises(SpeakerError):
                 Worker(cancel=stop)
             spawn.return_value.wait.assert_called_once()
@@ -82,6 +83,7 @@ class SpeakerTests(unittest.TestCase):
             folder = TemporaryDirectory()
             self.addCleanup(folder.cleanup)
             api = app.Bridge(Path(folder.name))
+            api.set_engine('whisper')
             api.start('live','tr',False,False,False)
             api._thread.join(3)
             self.assertEqual(api.state()['status'],'done')
@@ -91,6 +93,7 @@ class SpeakerTests(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         api = app.Bridge(Path(folder.name))
+        api.set_engine('whisper')
         api._file = Path(folder.name) / 'test.wav'
         api._file.touch()
         return api
@@ -134,7 +137,7 @@ class SpeakerTests(unittest.TestCase):
                 self.assertIn('Kişi 2', api._content(saved['id'], 'srt'))
 
     @patch('app.LiveSpeakers')
-    @patch('engine.load_engine')
+    @patch('core.engine.load_engine')
     def test_file_default_and_explicit_opt_out(self, load, labels):
         api = self.file_api()
         with patch.object(app.audio, 'file_audio', side_effect=lambda *a: iter_empty()):

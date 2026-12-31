@@ -2,35 +2,26 @@
 from collections import deque
 from contextlib import contextmanager
 from difflib import SequenceMatcher
-from pathlib import Path
 from functools import lru_cache
 import os
-import queue
 import re
-import struct
-import subprocess
-import sys
 import threading
 import numpy as np
-import tiny_asr
 
-ROOT = Path(__file__).resolve().parent
-CAPTURE = ROOT / 'DuyumCapture' if getattr(sys, 'frozen', False) else ROOT / 'work/DuyumCapture'
+from core import tiny_asr
+from core.paths import DEFAULT_ENGINE, FRAME, RATE, ROOT, WINDOWS
+from core.file_audio import file_audio
+
 os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
-MODEL = 'mlx-community/whisper-large-v3-turbo'
-WHISPER_BYTES = 1_613_977_612
-RATE = 16000
-FRAME = 512
-# Only unused MLX buffers. Leave model weights and working memory unrestricted.
-MLX_CACHE_LIMIT = 512 * 1024**2
+if WINDOWS:
+    from platforms.windows import whisper_cpp as whisper
+    from platforms.windows.capture import live_audio
+else:
+    from platforms.macos import whisper_mlx as whisper
+    from platforms.macos.capture import live_audio
 
-def model_dir():
-    cache = Path(os.getenv('HF_HUB_CACHE', Path(os.getenv('HF_HOME', Path.home()/'.cache/huggingface'))/'hub'))
-    snapshots = cache / ('models--' + MODEL.replace('/', '--')) / 'snapshots'
-    for path in sorted(snapshots.glob('*')):
-        if (path/'config.json').is_file() and (path/'weights.safetensors').is_file():
-            return str(path)
-    return None
+release_whisper = whisper.release_whisper
+
 
 @lru_cache
 def vad_model():
@@ -44,44 +35,32 @@ def model_info(engine, lang):
         missing = sum(tiny_asr.FILES[name][0] for name in tiny_asr.files(lang)
                       if not tiny_asr.cached(name))
         return dict(ready=not missing, size=missing, name=tiny_asr.PACKS[lang].upper())
-    return dict(ready=bool(model_dir()), size=WHISPER_BYTES, name='Large v3 Turbo')
+    return dict(ready=bool(whisper.model_dir()), size=whisper.WHISPER_BYTES, name='Large v3 Turbo')
 
 
 def download_model(engine, lang):
     try:
         if engine == 'tinyasr':
             tiny_asr.download(lang)
-        elif not model_dir():
-            from huggingface_hub import snapshot_download
-            snapshot_download(MODEL, allow_patterns=['config.json', 'weights.safetensors'], token=False)
+        elif not whisper.model_dir():
+            whisper.download()
         if not model_info(engine, lang)['ready']:
             raise RuntimeError('Incomplete model')
     except Exception as exc:
         raise RuntimeError('Model indirilemedi. İnternet bağlantısını ve boş disk alanını kontrol edip tekrar deneyin.') from exc
 
 
-def release_whisper():
-    module = sys.modules.get('mlx_whisper.transcribe')
-    if module is not None:
-        module.ModelHolder.model = None
-        module.ModelHolder.model_path = None
-        sys.modules['mlx.core'].clear_cache()
-
-
 def load_engine():
-    import mlx.core as mx
-    from mlx_whisper.transcribe import ModelHolder
-    mx.set_cache_limit(MLX_CACHE_LIMIT)
-    location = model_dir()
+    location = whisper.model_dir()
     if not location:
         download_model('whisper', 'auto')
-        location = model_dir()
-    ModelHolder.get_model(location, mx.float16)
+        location = whisper.model_dir()
     vad_model()
-    return location
+    return whisper.load(location)
+
 
 @contextmanager
-def inference_session(engine='whisper', lang='tr'):
+def inference_session(engine=DEFAULT_ENGINE, lang='tr'):
     if engine == 'tinyasr':
         release_whisper()
         if not model_info(engine, lang)['ready']:
@@ -96,17 +75,12 @@ def inference_session(engine='whisper', lang='tr'):
     try:
         yield load_engine()
     finally:
-        # The decoder has finished. Keep the model loaded, release unused buffers.
-        mx = sys.modules.get('mlx.core')
-        if mx is not None:
-            mx.clear_cache()
+        whisper.clear_cache()
+
 
 def decode(audio, location, lang):
-    from mlx_whisper import transcribe
-    result = transcribe(audio, path_or_hf_repo=location, language=None if lang == 'auto' else lang,
-                        temperature=0., condition_on_previous_text=False, verbose=None)
-    return ' '.join(s['text'].strip() for s in result['segments']
-                    if s.get('compression_ratio', 0) < 2.7 and s.get('avg_logprob', 0) > -1.35).strip()
+    return whisper.decode(audio, location, lang)
+
 
 # Match words across consecutive windows even when punctuation and casing change.
 # Split Han and kana separately because they need not have spaces between words.
@@ -271,96 +245,3 @@ def parallel_live(produce, decode, abort):
         worker.join()
     if failure:
         raise failure
-
-
-def file_audio(path, stop, ready, attach):
-    # DuyumCapture writes a Float64 duration followed by mono Float32 samples.
-    cmd = [str(CAPTURE), '--file', str(path)]
-    with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE) as proc:
-        attach(proc)
-        # Drain framework diagnostics while PCM flows, keeping only the final message.
-        errors = deque(maxlen=1)
-        reader = threading.Thread(target=errors.extend, args=(proc.stderr,), daemon=True)
-        reader.start()
-        n = 0
-        try:
-            header = proc.stdout.read(8)
-            if len(header) == 8 and not stop.is_set():
-                ready(struct.unpack('<d', header)[0])
-                while not stop.is_set():
-                    raw = proc.stdout.read(4*FRAME*32)
-                    if not raw or stop.is_set():
-                        break
-                    if len(raw) % 4:
-                        raise RuntimeError('Dosya okunurken ses akışı kesildi.')
-                    n += len(raw)//4
-                    yield 'Dosya', raw, n/RATE, False
-            if not stop.is_set() and (proc.wait() or not n):
-                reader.join()
-                if errors and proc.returncode == 1:
-                    raise RuntimeError(errors[-1].decode(errors='replace').strip())
-                raise RuntimeError('Dosyada okunabilir bir ses parçası bulunamadı.')
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-            reader.join()
-            attach(None)
-
-def packets(proc, stop, ready, level, out):
-    first = None
-    try:
-        while not stop.is_set():
-            header = proc.stdout.read(16)
-            if len(header) != 16:
-                if stop.is_set():
-                    break
-                raise RuntimeError(proc.stderr.read().decode(errors='replace')[:600] or 'Ses bağlantısı kesildi.')
-            src, n, ms = struct.unpack('<IIQ', header)
-            if n == 0:
-                ready()
-                continue
-            if n > RATE * 3 or src > 1:
-                raise RuntimeError('Geçersiz ses paketi.')
-            buf = proc.stdout.read(4*n)
-            if len(buf) != 4*n:
-                if stop.is_set():
-                    break
-                raise RuntimeError('Ses bağlantısı kesildi.')
-            if first is None:
-                first = ms - round(n*1000/RATE)
-                ready()
-            level(buf)
-            out.put_nowait(('Mikrofon' if src else 'Sistem', buf, (ms-first)/1000))
-    except queue.Full:
-        out.put(RuntimeError('Ses işleme kuyruğu doldu. Diğer yoğun uygulamaları kapatıp tekrar deneyin.'))
-    except Exception as e:
-        out.put(e)
-    finally:
-        out.put(None)
-
-def live_audio(mic, stop, ready, level, attach):
-    out = queue.Queue(6000)
-    with subprocess.Popen([str(CAPTURE)] + (['--mic'] if mic else []),
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
-        attach(proc)
-        reader = threading.Thread(target=packets, args=(proc, stop, ready, level, out), daemon=True)
-        reader.start()
-        try:
-            while True:
-                if stop.is_set() and proc.poll() is None:
-                    proc.terminate()
-                try:
-                    packet = out.get(timeout=.1)
-                except queue.Empty:
-                    continue
-                if packet is None:
-                    break
-                if isinstance(packet, Exception):
-                    raise packet
-                yield *packet, out.qsize() < 65 and not stop.is_set()
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-            reader.join(timeout=1)
-            attach(None)

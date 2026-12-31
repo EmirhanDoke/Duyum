@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 import app
-import engine
+from core import engine
 
 
 class ModeTests(unittest.TestCase):
@@ -18,6 +18,9 @@ class ModeTests(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.api = app.Bridge(self.folder)
 
+        self.api.set_engine('whisper')
+
+    @unittest.skipIf(app.WINDOWS, 'MLX')
     def test_release_cache_on_exit_and_failure(self):
         mx = Mock()
         with patch.dict('sys.modules', {'mlx.core': mx}), patch.object(engine, 'load_engine'):
@@ -89,7 +92,7 @@ class ModeTests(unittest.TestCase):
             engine.parallel_live(produce, fail_decode, aborted.set)
         self.assertTrue(aborted.is_set())
 
-    @patch('engine.vad_model')
+    @patch('core.engine.vad_model')
     def test_live_draft_cadence(self, vad):
         vad.return_value.run.return_value = (np.array([1.]), None)
         for optimized, expected in [(False, 2.1), (True, 1.0)]:
@@ -100,7 +103,7 @@ class ModeTests(unittest.TestCase):
             self.assertAlmostEqual(emitted[0][2], expected, delta=512/16000)
             self.assertEqual([len(x[0]) for x in emitted if x[-1]], [3*16000//512*512])
 
-    @patch('engine.vad_model')
+    @patch('core.engine.vad_model')
     def test_silence_skips_draft_but_keeps_audio_and_resumes(self, vad):
         for voiced, expect_first in [(27, False), (28, True)]:
             # The first preview falls on frame 32, after 5 or 4 quiet frames.
@@ -114,14 +117,14 @@ class ModeTests(unittest.TestCase):
             self.assertEqual([len(x[0])//512 for x in events], [32 if expect_first else 33, 54])
             self.assertEqual([x[-1] for x in events], [False, True])
 
-    @patch('engine.vad_model')
+    @patch('core.engine.vad_model')
     def test_standard_mode_still_previews_in_silence(self, vad):
         vad.return_value.run.side_effect = [(np.array([p]), None) for p in [1]*61+[0]*5]
         send = Mock()
         engine.Track(send, True).feed(bytes(66*512*4), 66*.032)
         send.assert_called_once()
 
-    @patch('engine.decode')
+    @patch('core.engine.decode')
     def test_sliding_draft_is_per_source_and_never_used_for_final(self, decode):
         previews = engine.WhisperPreviews()
         pcm = np.arange(9*engine.RATE, dtype=np.float32)
@@ -138,7 +141,7 @@ class ModeTests(unittest.TestCase):
         np.testing.assert_array_equal(decode.call_args.args[0], pcm)
         self.assertEqual(list(previews.drafts), ['Sen'])
 
-    @patch('engine.decode')
+    @patch('core.engine.decode')
     def test_draft_recovery_after_ambiguous_or_missed_updates(self, decode):
         previews = engine.WhisperPreviews()
         decode.side_effect = ['bir iki bir iki', 'bir iki üç', 'yenilendi', 'gecikti', 'yeni']
@@ -186,8 +189,8 @@ class ModeTests(unittest.TestCase):
         self.assertNotIn('rows', update)
         self.assertEqual(update['inserts'], [(4999, api._rows[-1])])
 
-    @patch('engine.load_engine')
-    @patch('engine.vad_model')
+    @patch('core.engine.load_engine')
+    @patch('core.engine.vad_model')
     def test_stop_flushes_last_phrase(self, vad, load):
         vad.return_value.run.return_value = (np.array([1.]), None)
         for mode in ('standard', 'optimized'):
@@ -210,7 +213,7 @@ class ModeTests(unittest.TestCase):
                     self.assertEqual(state['status'], 'done', state)
                     self.assertEqual([r['text'] for r in state['rows']], ['Son cümle'])
 
-    @patch('engine.load_engine')
+    @patch('core.engine.load_engine')
     def test_file_uses_original_pipeline(self, load):
         self.api.set_live_mode('optimized')
         self.api._file = self.folder / 'test.wav'

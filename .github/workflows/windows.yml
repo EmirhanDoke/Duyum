@@ -1,0 +1,79 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [feature/windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+      PYTHONPATH: .
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_SYMLINKS_WARNING: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.33'
+          enable-cache: false
+
+      - name: Build x64 runtime and WebView2 UI
+        run: .\install.ps1 -NoLaunch
+
+      - name: Test audio, engines, speaker routing and exports
+        run: |
+          node --test tests/transcript.test.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($test in 'test_asr', 'test_live_modes', 'test_speakers', 'test_windows') {
+            .\.venv\Scripts\python.exe "tests\$test.py"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Package Duyum.exe
+        run: .\package.ps1 -Prepared
+
+      - name: Get pinned speech fixture
+        run: |
+          Invoke-WebRequest 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/c331e9ca30b539cb5104150cabd654b6d6cd011c/samples/jfk.wav' -OutFile work\speech.wav
+          if ((Get-FileHash work\speech.wav).Hash -ne '59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e') { throw 'Invalid WAV hash' }
+
+      - name: Transcribe speech with TinyASR and whisper.cpp
+        run: |
+          foreach ($engine in 'tinyasr', 'whisper') {
+            $result = .\.venv\Scripts\python.exe app.py --check-file work\speech.wav $engine en
+            if ($LASTEXITCODE -or $result -notmatch 'country') {
+              Write-Output $result
+              throw "$engine did not recognize the speech fixture"
+            }
+          }
+
+      - name: Check packaged engines offline
+        env:
+          HF_HUB_OFFLINE: '1'
+        run: |
+          foreach ($engine in 'tinyasr', 'whisper') {
+            $proc = Start-Process work\dist\Duyum\Duyum.exe -ArgumentList '--check-file','work\speech.wav',$engine,'en' -PassThru -Wait
+            if ($proc.ExitCode -ne 0) { throw "$engine package test failed with $($proc.ExitCode)" }
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Duyum-windows-x64
+          path: work/dist/Duyum/
+          if-no-files-found: error
+          retention-days: 7

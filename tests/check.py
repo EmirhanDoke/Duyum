@@ -137,7 +137,7 @@ class LocalTests(unittest.TestCase):
             self.assertRaises(ValueError, api.set_theme, 'invalid')
             self.assertEqual(api.history(), [])
 
-    @patch('app.subprocess.run')
+    @patch('platforms.macos.desktop.subprocess.run')
     def test_history_folder(self, run):
         with TemporaryDirectory() as folder:
             target = Path(folder) / 'Duyum'

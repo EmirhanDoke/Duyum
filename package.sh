@@ -14,7 +14,7 @@ mkdir -p work
 W="$(cd work && pwd -P)"
 export PYINSTALLER_CONFIG_DIR="$W/pyi-cache"
 mkdir -p "$W/Duyum.iconset"
-swift -module-cache-path "$W/SwiftModules" Icon.swift "$W/Duyum.iconset"
+swift -module-cache-path "$W/SwiftModules" platforms/macos/Icon.swift "$W/Duyum.iconset"
 iconutil -c icns "$W/Duyum.iconset" -o "$W/Duyum.icns"
 (cd ui && npm run build)
 bash compile.sh
@@ -22,7 +22,7 @@ if [[ $# -eq 0 ]]; then
     exec .venv/bin/python install_macos.py
 fi
 
-.venv/bin/python -m PyInstaller --distpath "$stage" --workpath "$W/freeze" --noconfirm Duyum.spec
+.venv/bin/python -m PyInstaller --distpath "$stage" --workpath "$W/freeze" --noconfirm platforms/macos/Duyum.spec
 bundle="$stage/Duyum.app"
 for helper in DuyumCapture DuyumSpeakers; do
     /usr/bin/codesign --force --sign - --timestamp=none "$bundle/Contents/Frameworks/$helper"

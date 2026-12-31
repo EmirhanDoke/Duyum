@@ -8,7 +8,7 @@ import wave
 
 import numpy as np
 
-import engine
+from core import engine
 
 
 class FileAudioTests(unittest.TestCase):

@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 import unittest
 
 import app
-import engine
-import tiny_asr
+from core import engine
+from core import tiny_asr
 
 
 class RecognitionTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class RecognitionTests(unittest.TestCase):
         self.api = app.Bridge(self.folder)
 
     def test_switch_persists_without_downloading(self):
-        self.assertEqual(self.api._engine, 'whisper')
+        self.assertEqual(self.api._engine, app.DEFAULT_ENGINE)
         with patch.object(engine, 'release_whisper') as release, patch.object(engine, 'download_model') as download:
             self.api.set_engine('tinyasr')
             release.assert_called_once()
@@ -29,7 +29,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertRaises(ValueError, self.api.model_info, '../invalid')
         self.assertEqual(set(tiny_asr.PACKS), set(app.LANGS) - {'auto'})
         (self.folder / '.engine').write_bytes(b'\xff')
-        self.assertEqual(app.Bridge(self.folder)._engine, 'whisper')
+        self.assertEqual(app.Bridge(self.folder)._engine, app.DEFAULT_ENGINE)
 
     def test_language_pack_status(self):
         self.api.set_engine('tinyasr')
@@ -79,8 +79,9 @@ class RecognitionTests(unittest.TestCase):
             self.assertEqual(calls, ['tr'])
             self.assertEqual(model.return_value.close.call_count, 2)
 
+    @unittest.skipIf(app.WINDOWS, 'MLX')
     def test_whisper_download_only_if_missing(self):
-        with patch('engine.model_dir', side_effect=[None, 'path', 'path', 'path']), \
+        with patch('core.engine.whisper.model_dir', side_effect=[None, 'path', 'path', 'path']), \
              patch('huggingface_hub.snapshot_download') as fetch:
             engine.download_model('whisper', 'auto')
             engine.download_model('whisper', 'tr')

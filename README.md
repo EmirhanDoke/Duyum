@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Toplantıları canlı olarak yazıya çevirin, ses dosyalarından altyazı oluşturun.</strong><br>
-  Ses Mac’inizde işlenir. Modeli bir kez indirdikten sonra çevrimdışı çalışabilirsiniz.
+  Ses bilgisayarınızda işlenir. Modeli bir kez indirdikten sonra çevrimdışı çalışabilirsiniz.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
   </picture>
 </p>
 
-**Apple Silicon · macOS 15 ve üzeri** &nbsp; · &nbsp; Türkçe ve İngilizce arayüz &nbsp; · &nbsp; [MIT lisansı](LICENSE)
+**Apple Silicon · macOS 15 ve üzeri** &nbsp; · &nbsp; [Windows 11 x64 önizlemesi](docs/windows.md) &nbsp; · &nbsp; Türkçe ve İngilizce arayüz &nbsp; · &nbsp; [MIT lisansı](LICENSE)
 
 Duyum, Zoom ve Google Meet görüşmelerinde diğer katılımcıların sesini mikrofonunuzdan ayrı işler. Kimin ne zaman konuştuğunu toplantı sırasında görebilir, daha sonra **Geçmiş**’ten konuşmayı açıp PDF olarak paylaşabilirsiniz.
 

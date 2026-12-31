@@ -2,15 +2,14 @@
 import ctypes as C
 from functools import lru_cache
 import gzip
-import hashlib
 import json
-from pathlib import Path
-import sys
 
 import numpy as np
 
-LIBRARY = Path(__file__).resolve().parent / ('libtinyasr.dylib' if getattr(sys, 'frozen', False)
-                                             else 'work/libtinyasr.dylib')
+from core import models
+from core.paths import ASSETS, WINDOWS
+
+LIBRARY = ASSETS / ('tinyasr.dll' if WINDOWS else 'libtinyasr.dylib')
 REPO = 'TelegramMessenger/TinyASR'
 REVISION = '0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239'
 PACKS = {
@@ -36,37 +35,13 @@ def files(lang):
     return (PACKS[lang] + '.tzf.gz', VAD)
 
 
-@lru_cache(maxsize=32)
-def _verified(path, modified, digest):
-    with path.open('rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest() == digest
-
-
 def cached(name):
-    from huggingface_hub import try_to_load_from_cache
-    found = try_to_load_from_cache(REPO, 'models/' + name, revision=REVISION)
-    if isinstance(found, str):
-        path = Path(found)
-        size, digest = FILES[name]
-        try:
-            info = path.stat()
-            if info.st_size == size and _verified(path, info.st_mtime_ns, digest):
-                return path
-        except FileNotFoundError:
-            return None
-    return None
+    return models.cached(REPO, REVISION, 'models/' + name, *FILES[name])
 
 
 def download(lang):
-    from huggingface_hub import hf_hub_download, try_to_load_from_cache
     for name in files(lang):
-        if cached(name):
-            continue
-        key = 'models/' + name
-        corrupt = isinstance(try_to_load_from_cache(REPO, key, revision=REVISION), str)
-        hf_hub_download(REPO, key, revision=REVISION, force_download=corrupt, token=False)
-        if not cached(name):
-            raise RuntimeError('TinyASR model verification failed.')
+        models.fetch(REPO, REVISION, 'models/' + name, *FILES[name])
 
 
 @lru_cache(maxsize=1)

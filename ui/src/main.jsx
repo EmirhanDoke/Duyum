@@ -8,6 +8,8 @@ import './style.css'
 import {mergeTranscript} from './transcript.js'
 import {Interface, translations, useText} from './i18n'
 
+const windows = document.documentElement.dataset.platform === 'windows'
+const whisperName = windows ? 'whisper.cpp' : 'MLX Whisper'
 const theme=createTheme({fontFamily:'Inter Variable, -apple-system, sans-serif',defaultRadius:'md',primaryColor:'iris',
   colors:{iris:['#f1efff','#e6e2ff','#c8bfff','#ac9aff','#9178fe','#775bee','#6548e2','#553acb','#462bb9','#371d9d']},
   components:{Button:Button.extend({defaultProps:{radius:10}}),Modal:Modal.extend({defaultProps:{radius:18,centered:true,padding:24}})}})
@@ -187,7 +189,7 @@ function App({mode, setMode, setLanguage}){
   const [menuOpen,setMenuOpen]=useState(false)
   const compact=useMediaQuery('(max-width: 1060px)')
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
-  const [speakers,setSpeakers]=useState(true)
+  const [speakers,setSpeakers]=useState(!windows)
   const [fileSpeakers,setFileSpeakers]=useState(false)
   const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'standard')
   const [engine,setEngine]=useState(document.documentElement.dataset.engine || 'whisper')
@@ -436,11 +438,11 @@ function App({mode, setMode, setLanguage}){
         <b>{t.recognition}</b>
         <SegmentedControl aria-label={t.recognition} fullWidth disabled={!api || locked}
           value={engine} onChange={changeEngine} data={[
-            {value:'whisper',label:'MLX Whisper'}, {value:'tinyasr',label:'TinyASR'}]}/>
+            {value:'whisper',label:whisperName}, {value:'tinyasr',label:'TinyASR'}]}/>
         <div className="flex justify-between items-center gap-4"><b>{t.speechLanguage}</b>{langSelect}</div>
         <div className="modelPanel" role="status">
           <div>
-            <b>{engine === 'tinyasr' ? 'TinyASR' : 'MLX Whisper'}{model && ' · ' + model.name}</b>
+            <b>{engine === 'tinyasr' ? 'TinyASR' : whisperName}{model && ' · ' + model.name}</b>
             <small>{downloading || state.status === 'downloading' ? t.status.downloading + '…'
               : !model ? '…' : model.ready ? t.installed
               : t.notInstalled + ' · ' + downloadSize(model.size, t.locale)}</small>
@@ -467,7 +469,7 @@ function App({mode, setMode, setLanguage}){
         <Switch checked={save} disabled={locked} onChange={e=>setSave(e.target.checked)} label={t.autoSave} description={t.saveHint}/>
         <p>{t.preferencesHint}</p>
         <hr/>
-        <b>FluidAudio · Sortformer v2.1</b><p>{t.speakersHint}</p>
+        <b>{windows ? 'ONNX Runtime' : 'FluidAudio'} · Sortformer v2.1</b><p>{t.speakersHint}</p>
       </div>:dialog==='delete'?<><p>{t.deleteHint}</p><div className="flex justify-end gap-2 mt-6"><Button variant="default" onClick={()=>setDialog('')}>{t.dismiss}</Button><Button color="red" onClick={()=>run(async()=>{await api.remove(key);await refresh(api);setDialog('');go('history')})}>{t.delete}</Button></div></>:<div className="settings">
         <b>{t.meetingAudio}</b><p>{t.meetingHelp}</p>
         <b>{t.permissions}</b><p>{t.permissionsHelp}</p>
