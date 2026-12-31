@@ -5,9 +5,11 @@ if __name__ == '__main__':
 from datetime import datetime
 from pathlib import Path
 from contextlib import closing
+import ctypes
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -19,6 +21,33 @@ from speakers import LiveSpeakers
 LIB = Path.home() / 'Library/Application Support/Duyum'
 TYPES = 'Ses ve video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.aiff;*.aif;*.caf;*.mp4;*.mov;*.webm;*.mkv)'
 LANGS = ('tr','auto','en','de','es','fr','it','ru','ar','nl','ja','zh')
+
+THEMES = {'light': '#f5f6fa', 'dim': '#303440', 'dark': '#111218'}
+MIN_SIZE = (435, 315)
+
+# Darwin sys/resource.h, RUSAGE_INFO_V0. The footprint includes compressed memory.
+class _Usage(ctypes.Structure):
+    _fields_ = [('uuid', ctypes.c_uint8 * 16)] + [
+        (name, ctypes.c_uint64) for name in (
+            'user', 'system', 'idle_wakes', 'interrupt_wakes', 'pageins',
+            'wired', 'resident', 'footprint', 'start', 'exit')
+    ]
+
+
+def _memory_bytes():
+    proc = ctypes.CDLL('/usr/lib/libproc.dylib')
+    pid = os.getpid()
+    children = (ctypes.c_int * 64)()
+    count = proc.proc_listchildpids(pid, children, ctypes.sizeof(children))
+    usage = _Usage()
+    if proc.proc_pid_rusage(pid, 0, ctypes.byref(usage)) != 0:
+        return None
+    total = usage.footprint
+    for child in children[:max(0, count)]:
+        if child > 0 and proc.proc_pid_rusage(child, 0, ctypes.byref(usage)) == 0:
+            total += usage.footprint
+    return total
+
 
 def stamp(seconds, subtitle=False):
     t, ms = divmod(max(0,round(seconds * 1000)),1000)
@@ -55,6 +84,46 @@ class Bridge:
         self._rev = 0
         self._thread = None
         self._capture = None
+
+    def memory_bytes(self):
+        return _memory_bytes()
+
+    def _theme(self):
+        try:
+            name = (self._folder / '.theme').read_text().strip()
+            if name in THEMES:
+                return name
+        except (OSError, UnicodeError):
+            pass
+        return 'light'
+
+    def _window_theme(self, name):
+        if not self._window or not self._window.native:
+            return
+        import AppKit
+        def apply():
+            window = self._window.native
+            appearance = AppKit.NSAppearanceNameAqua if name == 'light' else AppKit.NSAppearanceNameDarkAqua
+            window.setAppearance_(AppKit.NSAppearance.appearanceNamed_(appearance))
+            rgb = bytes.fromhex(THEMES[name][1:])
+            window.setBackgroundColor_(AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(
+                rgb[0]/255, rgb[1]/255, rgb[2]/255, 1))
+            window.setTitlebarAppearsTransparent_(True)
+        AppKit.NSOperationQueue.mainQueue().addOperationWithBlock_(apply)
+
+    def set_theme(self, name):
+        if name not in THEMES:
+            raise ValueError('Geçersiz tema.')
+        self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        (self._folder / '.theme').write_text(name)
+        self._window_theme(name)
+
+    def open_history_folder(self):
+        try:
+            self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            subprocess.run(['/usr/bin/open', self._folder], check=True)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise RuntimeError('Geçmiş klasörü Finder’da açılamadı.') from exc
 
     def choose(self):
         if self._busy:
@@ -266,9 +335,12 @@ def main():
         print(json.dumps(api.state(),ensure_ascii=False),flush=True)
         sys.exit(int(bool(api._error)))
     html = (audio.ROOT/'ui/dist/index.html').read_text()
-    win = webview.create_window('Duyum',html=html,js_api=api,width=1170,height=800,min_size=(870,630),
-                                background_color='#F7F8FC',text_select=True)
+    theme = api._theme()
+    html = html.replace('<html ', f'<html data-theme="{theme}" ', 1)
+    win = webview.create_window('Duyum',html=html,js_api=api,width=1170,height=800,min_size=MIN_SIZE,
+                                background_color=THEMES[theme],text_select=True)
     api._window = win
+    win.events.before_show += lambda: api._window_theme(theme)
     win.events.closed += api._close
     webview.start(gui='cocoa',localization={'global.saveFile':'Dışa aktar','global.quit':'Duyum’dan çık'})
 

@@ -8,6 +8,12 @@ macOS 15 veya üzeri yüklü Mac’inizde Uygulamalar klasöründeki **Duyum.app
 
 Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir.
 
+Pencereyi 435 × 315 boyutuna kadar küçültebilirsiniz. Dar pencerelerde dil ve ses kaynağı ikinci sıraya geçer.
+
+- **Tema** seçmek için sol alttaki simgeyi veya **Ayarlar → Görünüm** bölümünü kullanın. Açık, Hafif karanlık ve Karanlık seçeneklerinden son seçiminiz bir sonraki açılışta korunur.
+- **Bellek** göstergesi Duyum’un ve doğrudan başlattığı yardımcı süreçlerin macOS tarafından ölçülen toplam bellek kullanımını yaklaşık 2,5 saniyede bir günceller. Ayrı WebKit servislerini kapsamaz.
+- **Geçmiş → Klasörü aç** düğmesi, transkriptlerin kaydedildiği `~/Library/Application Support/Duyum/` klasörünü Finder’da açar.
+
 ## Toplantı
 
 1. Katılımcıların iznini alın. Zoom veya Google Meet’i açın.
@@ -51,19 +57,33 @@ bash compile.sh
 
 İlk derlemede SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. `prepare_model.py`, Sortformer modelinin sabitlenmiş sürümünü `work/models` dizinine indirir. Bunlar Git geçmişinde yer almaz.
 
-### Derleme ve güncelleme
+### `bash package.sh` ile derleme ve güncelleme
 
-Duyum’u ⌘Q ile kapatıp proje kökünde şu komutu çalıştırın.
+`bash package.sh`, Duyum’u kaynak koddan derleyip **`/Applications/Duyum.app`** konumuna kurar. Duyum zaten kuruluysa aynı konumdaki uygulamayı günceller.
+
+Önce Duyum’u **⌘Q** ile kapatın. Ardından Terminal’de şu komutları çalıştırın.
 
 ```bash
+cd ~/Desktop/Workspace/Duyum
 bash package.sh
 ```
 
-Bu komut React arayüzünü ve Swift yardımcılarını derler. Paketi geçici bir klasörde hazırlar, Duyum’u ve iki yardımcı programı imzalar ve doğrular. Ardından **`/Applications/Duyum.app`** dosyasını tek işlemde günceller. Derleme veya doğrulama başarısız olursa kurulu sürüm korunur. Proje içinde ek bir uygulama kopyası kalmaz. `bash compile.sh` yalnızca geliştirme için yardımcıları ve modeli hazırlar.
+Betik sırasıyla şu işlemleri yapar.
+
+1. Uygulama simgesini oluşturur.
+2. React, Mantine ve Tailwind CSS arayüzünü derler.
+3. `bash compile.sh` ile ses yakalama ve konuşmacı ayrıştırma için Swift yardımcılarını derler. Sortformer modeli eksikse indirir.
+4. PyInstaller ile Python kodunu, bağımlılıkları, arayüzü ve Sortformer modelini geçici bir klasörde paketler.
+5. Duyum’u ve iki Swift yardımcısını aynı yerel sertifikayla imzalar ve imzaları doğrular.
+6. Doğrulanan paketi tek işlemde Uygulamalar klasörüne yükler. Proje klasöründe ikinci bir `.app` kopyası bırakmaz.
+
+Derleme veya imza doğrulaması başarısız olursa kurulu sürüm korunur. Güncelleme, `~/Library/Application Support/Duyum/` klasöründeki **transkripsiyon geçmişine** dokunmaz ve macOS izinlerini sıfırlamaz.
+
+### İmzalama ve macOS izinleri
 
 Bu Mac’te **Duyum Local Code Signing** kimliği giriş anahtar zincirinde hazırdır. Yeni bir Mac’te ilk paketlemeden önce bir kez `bash setup-signing.sh` çalıştırın. Betik on yıllık yerel bir kod imzalama sertifikası oluşturur. Özel anahtar dışa aktarılamaz. Anahtarı silmeyin. Derleme kimliği bulamazsa veya kurulu sertifikayla eşleşmezse durur.
 
-macOS’un güncellemeleri tanıması için Duyum’un imzalama kuralı sabit uygulama kimliğini (`local.duyum.transcript`) ve sertifikayı birlikte doğrular. Eski sürümden geçişte ilk canlı kullanım için **Ekran ve Sistem Sesi Kaydı** iznini, kendi sesinizi de seçtiyseniz **Mikrofon** iznini tekrar vermeniz gerekebilir. Eski izin açık göründüğü hâlde erişim reddedilirse ilgili listeden Duyum’u kaldırıp Uygulamalar klasöründeki sürümü ekleyin ve yeniden açın. Derleme betiği izinleri sıfırlamaz. Canlı kullanımda paketli uygulamayı açın.
+macOS’un güncellemeleri tanıması için Duyum’un imzalama kuralı sabit uygulama kimliğini (`local.duyum.transcript`) ve sertifikayı birlikte doğrular. Eski sürümden geçişte ilk canlı kullanım için **Ekran ve Sistem Sesi Kaydı** iznini, kendi sesinizi de seçtiyseniz **Mikrofon** iznini tekrar vermeniz gerekebilir. Eski izin açık göründüğü hâlde erişim reddedilirse ilgili listeden Duyum’u kaldırıp Uygulamalar klasöründeki sürümü ekleyin ve yeniden açın. Canlı kullanımda paketli uygulamayı açın.
 
 ### Proje yapısı
 
