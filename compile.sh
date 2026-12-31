@@ -1,7 +1,6 @@
 #!/bin/bash
 set -eu
 cd -P "$(dirname "$0")"
-if [ -d Duyum_Realtime_Transcription/Speakers ]; then cd Duyum_Realtime_Transcription; fi
 mkdir -p work
 swiftc -parse-as-library -target arm64-apple-macosx15.0 -O -module-cache-path "$(cd work && pwd -P)/SwiftModules" Capture.swift -o work/DuyumCapture
 

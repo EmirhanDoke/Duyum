@@ -32,7 +32,7 @@ Uygulama MLX Whisper Large v3 Turbo modelini Hugging Face önbelleğinden okur. 
 
 macOS 15 veya üstü, Apple Silicon, Xcode Command Line Tools, Python 3.12, uv ve Node.js 24 kullanıldı. Dosya okumak için Homebrew FFmpeg ve ffprobe gerekir. Hazır uygulama Python ile React arayüzünü içerir. Sortformer paketin içindedir. Whisper modeli ve FFmpeg ayrı kalır. Swift 6.2 veya daha yeni bir araç zinciri gerekir.
 
-Aşağıdaki komutlar bu kılavuzla aynı dizinde çalıştırılır. Projenin içindeki `work` klasörü derleme alanıdır. Mevcut kurulumda geliştirme ortamı hazırdır. Kaynak koddan başlatmak için `cd ~/Desktop/Workspace/Duyum/Duyum_Realtime_Transcription` ve ardından `.venv/bin/python app.py` çalıştırın. Yeni bir ortam kurmak için şu adımları kullanın.
+Aşağıdaki komutlar bu kılavuzla aynı dizinde çalıştırılır. Projenin içindeki `work` klasörü derleme alanıdır. Mevcut kurulumda geliştirme ortamı hazırdır. Kaynak koddan başlatmak için `cd ~/Desktop/Workspace/Duyum` ve ardından `.venv/bin/python app.py` çalıştırın. Yeni bir ortam kurmak için şu adımları kullanın.
 
 ```bash
 mkdir -p work
