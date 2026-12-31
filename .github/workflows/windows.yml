@@ -4,6 +4,12 @@ on:
   push:
     branches: [feature/windows]
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      artifact:
+        value: ${{ jobs.windows.outputs.artifact }}
+      commit:
+        value: ${{ jobs.windows.outputs.commit }}
 
 permissions:
   contents: read
@@ -12,6 +18,9 @@ jobs:
   windows:
     runs-on: windows-2025
     timeout-minutes: 40
+    outputs:
+      artifact: ${{ steps.release.outputs.artifact-id }}
+      commit: ${{ steps.source.outputs.commit }}
     env:
       PYTHONUTF8: '1'
       PYTHONPATH: .
@@ -21,6 +30,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Resolve the build version
+        id: source
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+              throw 'Expected a vX.Y.Z release tag'
+            }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          }
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version' }
+          "DUYUM_VERSION=$version" >> $env:GITHUB_ENV
+          "HF_HOME=$env:RUNNER_TEMP\duyum-hf" >> $env:GITHUB_ENV
+          "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -47,10 +71,17 @@ jobs:
       - name: Package Duyum.exe
         run: .\package.ps1 -Prepared
 
-      - name: Verify packaged WebView2 window and Python bridge
+      - name: Build Windows installer
+        run: .\build-setup.ps1 -Prepared
+
+      - name: Verify per-user installation and upgrade
+        timeout-minutes: 5
+        run: .\tests\windows_installer.ps1 -Phase Install
+
+      - name: Verify installed WebView2 window and Python bridge
         timeout-minutes: 2
         run: |
-          $proc = Start-Process work\dist\Duyum\Duyum.exe -ArgumentList '--check-window' -PassThru -Wait
+          $proc = Start-Process "$env:LOCALAPPDATA\Programs\Duyum\Duyum.exe" -ArgumentList '--check-window' -PassThru -Wait
           if ($proc.ExitCode -ne 0) { throw "WebView2 verification failed with $($proc.ExitCode)" }
 
       - name: Get pinned speech fixture
@@ -71,18 +102,37 @@ jobs:
       - name: Verify speaker labels from a WAV file
         run: .\.venv\Scripts\python.exe tests\windows_speech.py work\speech.wav
 
-      - name: Check packaged engines offline
+      - name: Check installed engines offline
         env:
           HF_HUB_OFFLINE: '1'
         run: |
           foreach ($engine in 'tinyasr', 'whisper') {
-            $proc = Start-Process work\dist\Duyum\Duyum.exe -ArgumentList '--check-file','work\speech.wav',$engine,'en' -PassThru -Wait
+            $proc = Start-Process "$env:LOCALAPPDATA\Programs\Duyum\Duyum.exe" -ArgumentList '--check-file','work\speech.wav',$engine,'en' -PassThru -Wait
             if ($proc.ExitCode -ne 0) { throw "$engine package test failed with $($proc.ExitCode)" }
           }
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Verify uninstall preserves history, models and settings
+        timeout-minutes: 2
+        run: .\tests\windows_installer.ps1 -Phase Uninstall
+
+      - name: Offer the installer as a direct download
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Duyum-windows-x64
-          path: work/dist/Duyum/
+          archive: false
+          path: work/dist/Duyum-${{ env.DUYUM_VERSION }}-Windows-x64-Setup.exe
           if-no-files-found: error
           retention-days: 7
+
+      - name: Pass installer and checksum to the release job
+        id: release
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: duyum-windows-${{ github.run_attempt }}
+          path: |
+            work/dist/Duyum-${{ env.DUYUM_VERSION }}-Windows-x64-Setup.exe
+            work/dist/Duyum-${{ env.DUYUM_VERSION }}-Windows-x64-Setup.exe.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
