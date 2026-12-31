@@ -2,9 +2,46 @@
 
 Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını yerel olarak yazıya çeviren Türkçe arayüzlü bir uygulamadır. MLX Whisper konuşmayı metne dönüştürür. FluidAudio ve Sortformer v2.1, Core ML ile sistem sesindeki dört konuşmacıyı ayırabilir. Mikrofon ayrı işlenir. Duyum canlı sesi diske yazmaz.
 
+## Kurulum
+
+Duyum için Apple Silicon işlemcili bir Mac, macOS 15 veya üzeri ve Swift 6.2 veya üzeri gerekir. İlk derleme için internet bağlantısı gerekir. Xcode Command Line Tools yüklü değilse Terminal’de `xcode-select --install` çalıştırıp kurulumun tamamlanmasını bekleyin.
+
+Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dosyasının bulunduğu klasöre geçin. Duyum açıksa **⌘Q** ile kapatın ve kendi hesabınızla, `sudo` kullanmadan çalıştırın.
+
+```bash
+bash install.sh
+```
+
+### Kurulum seçenekleri
+
+| Menü | İmzalama | Güncelleme sırasında |
+| --- | --- | --- |
+| **1 · Standart kurulum** (varsayılan) | Ad-hoc imza kullanır. İmzalama için Anahtar Zinciri’ne erişmez. | macOS ekran, sistem sesi ve mikrofon izinlerini yeniden isteyebilir. |
+| **2 · Kalıcı imzalama** | İlk kurulumda giriş Anahtar Zinciri’nize yerel bir sertifika ve özel anahtar ekler. macOS onay isteyebilir. | Aynı imzalama kimliğini kullanır. Bu, macOS’un önceki izinleri tanımasına yardımcı olur. |
+
+**Enter** tuşu standart kurulumu seçer. İptal etmek için **0** girin. Menüyü atlamak için `bash install.sh --standard` veya `bash install.sh --persistent` kullanabilirsiniz. `bash install.sh --help` seçenekleri kurulum yapmadan gösterir.
+
+Betik `uv`, Node.js ve npm ile FFmpeg ve ffprobe araçlarını kontrol eder. Eksik araçlar varsa ve Homebrew kuruluysa bunları yüklemek için onay ister. Homebrew kullanmıyorsanız eksik araçları kurup betiği yeniden çalıştırın. Node.js 24 önerilir.
+
+Her iki seçenek de proje içinde Python 3.12 için bir `.venv` ortamı hazırlar, bağımlılıkları kurar ve uygulamayı derleyip imzasını doğrular. Hesabınızın **`/Applications`** klasörüne yazma yetkisi olmalıdır. Kurulum tamamlandığında Uygulamalar klasöründeki **Duyum.app** dosyasını açın.
+
+### Güncelleme ve imzalama seçeneğini değiştirme
+
+Duyum’u **⌘Q** ile kapatın. Depoyu Git ile klonladıysanız proje klasöründe şu komutları çalıştırın.
+
+```bash
+git pull --ff-only
+bash install.sh
+```
+
+ZIP ile kurduysanız güncel arşivi açıp yeni klasörde `bash install.sh` çalıştırın. Güncellemede ilk kurulumdaki seçeneği kullanın. Betik aynı `/Applications/Duyum.app` paketini günceller. Geçmiş ve tema tercihiniz korunur.
+
+- **Standarttan kalıcı imzalamaya geçmek** için **2** seçin. Geçişte macOS izinlerini yeniden vermeniz gerekebilir.
+- **Kalıcı imzalama kullanıyorsanız** her güncellemede **2** seçin. Betik sertifikalı sürümün üzerine standart sürüm kurmaz. Mevcut kimlik bulunamazsa veya eşleşmezse kurulu uygulamayı değiştirmeden durur.
+
 ## Başlarken
 
-macOS 15 veya üzeri yüklü Mac’inizde Uygulamalar klasöründeki **Duyum.app** dosyasına çift tıklayın. Terminal veya tarayıcı gerekmez. Paket bu Mac için yerel olarak imzalandı. Başka Mac’lere dağıtım için Apple noter onayı alınmadı.
+Kurulumdan sonra Duyum’u açmak için Terminal veya tarayıcı gerekmez. Her iki kurulum seçeneği de yerel imza kullanır. Paket için Apple noter onayı alınmamıştır.
 
 Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir.
 
@@ -38,13 +75,11 @@ Kopyala, TXT ve SRT çıktılarında kişi etiketleri korunur. Geçmişe kaydetm
 
 Ses ve görüntü kaydı oluşturulmaz. Ses kısa süreli olarak bellekte işlenir. Tamamlanan transkriptler varsayılan olarak `~/Library/Application Support/Duyum/` altında düz metin içeren JSON dosyalarında tutulur. **Geçmiş** ekranında kaydı açıp **Sil** ile kaldırabilirsiniz. **Ayarlar** üzerinden otomatik kaydı o oturum için kapatabilirsiniz. Bu durumda yeni iş başlatmadan veya ekranı değiştirmeden önce sonucu dışa aktarın.
 
-Uygulama MLX Whisper Large v3 Turbo modelini Hugging Face önbelleğinden okur. Bu Mac’te model hazırdır. Önbellekte yoksa Duyum modeli ilk kullanımda indirir. Transkripsiyon için ses herhangi bir sunucuya gönderilmez.
+Uygulama MLX Whisper Large v3 Turbo modelini Hugging Face önbelleğinden okur. Model önbellekte yoksa Duyum ilk kullanımda indirir. Transkripsiyon için ses herhangi bir sunucuya gönderilmez.
 
 ## Geliştirme
 
-macOS 15 veya üstü, Apple Silicon, Xcode Command Line Tools, Python 3.12, uv ve Node.js 24 kullanıldı. Dosya okumak için Homebrew FFmpeg ve ffprobe gerekir. Hazır uygulama Python ile React arayüzünü içerir. Sortformer paketin içindedir. Whisper modeli ve FFmpeg ayrı kalır. Swift 6.2 veya daha yeni bir araç zinciri gerekir.
-
-Komutları proje kökünde çalıştırın. Projenin içindeki `work` klasörü derleme alanıdır. Mevcut kurulumda geliştirme ortamı hazırdır. Kaynak koddan başlatmak için `cd ~/Desktop/Workspace/Duyum` ve ardından `.venv/bin/python app.py` çalıştırın. Yeni bir ortam kurmak için şu adımları kullanın.
+Uygulamayı kaynak koddan çalıştırmak için proje kökünde aşağıdaki komutları kullanın. Derleme dosyaları `work` klasöründe tutulur. Paket Python’u, React arayüzünü ve Sortformer modelini içerir. Whisper modeli ve FFmpeg ayrı kalır.
 
 ```bash
 mkdir -p work
@@ -57,14 +92,13 @@ bash compile.sh
 
 İlk derlemede SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. `prepare_model.py`, Sortformer modelinin sabitlenmiş sürümünü `work/models` dizinine indirir. Bunlar Git geçmişinde yer almaz.
 
-### `bash package.sh` ile derleme ve güncelleme
+### Kalıcı imzayla yeniden derleme
 
-`bash package.sh`, Duyum’u kaynak koddan derleyip **`/Applications/Duyum.app`** konumuna kurar. Duyum zaten kuruluysa aynı konumdaki uygulamayı günceller.
+`bash package.sh` mevcut geliştirme ortamını ve Anahtar Zinciri’ndeki Duyum kimliğini kullanır. **Standart kurulum** için `bash install.sh --standard` kullanın.
 
-Önce Duyum’u **⌘Q** ile kapatın. Ardından Terminal’de şu komutları çalıştırın.
+Kalıcı imzalama ile kurulum yaptıysanız Duyum’u **⌘Q** ile kapatıp proje kökünde çalıştırın.
 
 ```bash
-cd ~/Desktop/Workspace/Duyum
 bash package.sh
 ```
 
@@ -81,9 +115,9 @@ Derleme veya imza doğrulaması başarısız olursa kurulu sürüm korunur. Gün
 
 ### İmzalama ve macOS izinleri
 
-Bu Mac’te **Duyum Local Code Signing** kimliği giriş anahtar zincirinde hazırdır. Yeni bir Mac’te ilk paketlemeden önce bir kez `bash setup-signing.sh` çalıştırın. Betik on yıllık yerel bir kod imzalama sertifikası oluşturur. Özel anahtar dışa aktarılamaz. Anahtarı silmeyin. Derleme kimliği bulamazsa veya kurulu sertifikayla eşleşmezse durur.
+Kalıcı kurulumda `install.sh`, ilk imzalama için `setup-signing.sh` betiğini çağırır. Bu betik **Duyum Local Code Signing** adlı on yıllık bir sertifika oluşturur. Özel anahtar dışa aktarılamaz. Güncellemelerde kullanılacağı için bu kimliği Anahtar Zinciri’nden silmeyin. İmzalama kuralı, uygulama kimliğini (`local.duyum.transcript`) ve sertifikayı birlikte doğrular.
 
-macOS’un güncellemeleri tanıması için Duyum’un imzalama kuralı sabit uygulama kimliğini (`local.duyum.transcript`) ve sertifikayı birlikte doğrular. Eski sürümden geçişte ilk canlı kullanım için **Ekran ve Sistem Sesi Kaydı** iznini, kendi sesinizi de seçtiyseniz **Mikrofon** iznini tekrar vermeniz gerekebilir. Eski izin açık göründüğü hâlde erişim reddedilirse ilgili listeden Duyum’u kaldırıp Uygulamalar klasöründeki sürümü ekleyin ve yeniden açın. Canlı kullanımda paketli uygulamayı açın.
+Canlı kullanımda Uygulamalar klasöründeki Duyum’u açın. Ekran ve sistem sesi izni açık göründüğü hâlde erişim reddedilirse Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı listesinden eski kaydı kaldırın. Uygulamalar klasöründeki Duyum’u ekleyip yeniden açın.
 
 ### Proje yapısı
 
@@ -103,10 +137,11 @@ Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Sa
 export PYTHONPATH=.
 .venv/bin/python tests/check.py
 .venv/bin/python tests/test_speakers.py
+# Yalnızca kalıcı imzalama ile kurduysanız çalıştırın
 .venv/bin/python tests/test_install_macos.py
 swiftc -module-cache-path "$(cd work && pwd -P)/SwiftModules" tests/Voice.swift -o work/Voice
 .venv/bin/python tests/test_stream_model.py
 .venv/bin/python tests/test_integration.py /Applications/Duyum.app
 ```
 
-Kurulum ve entegrasyon testleri için önce paketi derleyin. Kurulum testi, uygulamanın ve yardımcıların imzalarını salt okunur olarak doğrular. Test, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanır. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.
+Kurulum ve entegrasyon testleri için önce paketi derleyin. Kurulum testi, uygulamanın ve yardımcıların imzalarını salt okunur olarak doğrular. Entegrasyon testi, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanır. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.
