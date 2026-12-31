@@ -14,6 +14,7 @@ import time
 import uuid
 import webview
 import engine as audio
+from speakers import LiveSpeakers
 
 LIB = Path.home() / 'Library/Application Support/Duyum'
 TYPES = 'Ses ve video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.aiff;*.aif;*.caf;*.mp4;*.mov;*.webm;*.mkv)'
@@ -24,9 +25,13 @@ def stamp(seconds, subtitle=False):
     h,t = divmod(t,3600)
     return f'{h:02}:{t//60:02}:{t%60:02}' + (f',{ms:03}' if subtitle else '')
 
+def subtitle(row):
+    label = row['src']
+    return (label + ' · ' if label == 'Sen' or label.startswith('Kişi ') else '') + row['text']
+
 def render(rows, fmt):
     if fmt == 'srt':
-        return '\n\n'.join(f"{i}\n{stamp(r['start'],True)} --> {stamp(r['end'],True)}\n{r['text']}" for i,r in enumerate(rows,1))+'\n'
+        return '\n\n'.join(f"{i}\n{stamp(r['start'],True)} --> {stamp(r['end'],True)}\n{subtitle(r)}" for i,r in enumerate(rows,1))+'\n'
     return '\n'.join(f"[{stamp(r['start'])}] {r['src']} · {r['text']}" for r in rows)
 
 def chosen(value):
@@ -45,6 +50,7 @@ class Bridge:
         self._draft = {}
         self._status = 'idle'
         self._error = ''
+        self._warning = ''
         self._total = 0
         self._rev = 0
         self._thread = None
@@ -58,7 +64,7 @@ class Bridge:
             self._file = Path(chosen(value))
             return dict(name=self._file.name,size=self._file.stat().st_size)
 
-    def start(self, kind, lang, mic, save):
+    def start(self, kind, lang, mic, save, speakers=True):
         with self._lock:
             if self._busy or lang not in LANGS or kind not in ('live','file'):
                 raise ValueError('Oturum başlatılamadı.')
@@ -69,12 +75,13 @@ class Bridge:
             self._meta = dict(id=uuid.uuid4().hex,title=path.name if path else now.strftime('Toplantı · %d.%m %H:%M'),
                               kind=kind,date=now.isoformat(timespec='seconds'),lang=lang)
             self._status = 'loading' if audio.model_dir() else 'downloading'
+            self._warning = ''
             self._stop.clear()
             self._busy = True
             self._rows, self._draft, self._error = [], {}, ''
             self._rev += 1
             self._level = self._began = self._elapsed = self._total = 0.
-            self._thread = threading.Thread(target=self._run,args=(path,lang,mic,save),daemon=True)
+            self._thread = threading.Thread(target=self._run,args=(path,lang,mic,save,speakers and not path),daemon=True)
             self._thread.start()
             return self.state()
 
@@ -96,7 +103,12 @@ class Bridge:
         self._level = max(min(1.,amp**.55*1.8),self._level*max(0.,1-6*(now-self._tick)))
         self._tick = now
 
-    def _run(self, path, lang, mic, save):
+    def _speaker_warning(self, reason):
+        self._warning = reason + ' Toplantı metni “Sistem” etiketiyle devam edecek.'
+
+    def _run(self, path, lang, mic, save, speakers):
+        diarizer = None
+        received = False
         tracks = {}
         def emit(src,x,a,b,final):
             if self._stop.is_set() and path:
@@ -121,10 +133,19 @@ class Bridge:
                 self._status = 'file'
                 stream = audio.file_audio(path,self._stop)
             else:
+                if speakers:
+                    self._status = 'speakers'
+                    diarizer = LiveSpeakers(emit,self._speaker_warning,cancel=self._stop)
+                    if self._stop.is_set():
+                        return
+                    tracks['Sistem'] = diarizer
                 self._status = 'permission'
                 stream = audio.live_audio(mic,self._stop,self._ready,self._meter,self._attach)
             with closing(stream):
                 for src, buf, end, preview in stream:
+                    received = True
+                    if speakers and src == 'Mikrofon':
+                        src = 'Sen'
                     if src not in tracks:
                         tracks[src] = audio.Track(lambda *args,s=src: emit(s,*args),not path)
                     tracks[src].feed(buf,end,preview)
@@ -141,13 +162,15 @@ class Bridge:
                            if isinstance(e,FileNotFoundError) and e.filename in ('ffprobe','ffmpeg')
                            else str(e)[:700] or 'Ses işlenemedi.')
         finally:
+            if diarizer:
+                diarizer.close()
             with self._lock:
                 if self._began:
                     self._elapsed = time.monotonic()-self._began
                     self._began = 0.
                 self._draft.clear()
                 self._rev += 1
-                cancelled = self._stop.is_set() and (path or not tracks)
+                cancelled = self._stop.is_set() and (path or not received)
                 if save and self._rows and not cancelled:
                     try:
                         self._folder.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -175,7 +198,7 @@ class Bridge:
     def state(self, rev=-1):
         with self._lock:
             now = time.monotonic()
-            result = dict(busy=self._busy,status=self._status,error=self._error,total=self._total,rev=self._rev,
+            result = dict(busy=self._busy,status=self._status,error=self._error,warning=self._warning,total=self._total,rev=self._rev,
                           seconds=now-self._began if self._began else self._elapsed,
                           level=self._level if now-self._tick < .25 else 0)
             if rev != self._rev:

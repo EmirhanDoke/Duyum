@@ -2,7 +2,7 @@
 set -eu
 cd -P "$(dirname "$0")"
 mkdir -p work
-W="$(cd work && pwd)"
+W="$(cd work && pwd -P)"
 export PYINSTALLER_CONFIG_DIR="$W/pyi-cache"
 mkdir -p "$W/Duyum.iconset"
 swift -module-cache-path "$W/SwiftModules" Icon.swift "$W/Duyum.iconset"

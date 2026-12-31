@@ -88,3 +88,12 @@ footer button,.back{font-weight:550;color:#6043d4}
 @media(max-width:1020px){aside{width:195px;padding:25px 11px 18px}.engine{display:none}.controls{padding:16px}.bar{padding:12px 16px}.helper,footer{font-size:12px}.controls .mantine-Select-root:first-child{max-width:191px}}
 @media(max-height:715px){main{padding-top:20px;padding-bottom:14px}.helper{margin:10px 3px 14px}.hero{height:130px}.controls{padding-block:13px}.bar{padding-block:10px}.illustration{width:46px;height:46px;margin-bottom:4px}.brand{padding-bottom:21px}footer{padding-top:12px}header{margin-bottom:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+.speakerSwitch{flex-shrink:0}
+.speakerSwitch .mantine-Switch-label{font-size:13px;color:#4d526d;font-weight:570}
+.speakerSwitch .mantine-Switch-track,.speakerSwitch .mantine-Switch-label{cursor:pointer}
+.line b[data-source="Sen"]{color:#087666}
+.line b[data-source="Kişi 2"]{color:#1963ad}
+.line b[data-source="Kişi 3"]{color:#ac4521}
+.line b[data-source="Kişi 4"]{color:#a52e76}
+.line b[data-source^="Kişi"]::before,.line b[data-source="Sen"]::before{content:"";display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}

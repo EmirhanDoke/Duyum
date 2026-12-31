@@ -10,7 +10,13 @@ Türkçe arayüzlü, Apple Silicon için yerel transkripsiyon uygulaması. Hazı
 4. **Başlat** düğmesine basın. İlk kullanımda macOS izin ister. Gerekirse Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünde Duyum’a izin verin. Mikrofon açıksa Mikrofon bölümünü de kontrol edin. Uygulamayı yeniden açmanız gerekebilir.
 5. Dinleniyor durumunu bekleyin. Konuşma devam ederken taslaklar güncellenir, duraklamada kesinleşir. **Durdur** düğmesine basın ve tamamlanmasını bekleyin. Kopyalama ve dışa aktarma kesinleşmiş satırları kullanır.
 
-Sistem ve mikrofon ayrı etiketlenir. Aynı toplantıdaki farklı kişilerin kimlikleri ayrıştırılmaz. Sessizliğin uzunluğu, arka plan sesleri, dil ve bilgisayar yükü gecikmeyi ve doğruluğu etkiler.
+### Kişileri ayır
+
+**Kişileri ayır** her açılışta canlı toplantılar için açıktır. İsterseniz Başlat’a basmadan önce bu seçeneği kapatabilirsiniz. Sistem sesindeki konuşmacılar **Kişi 1** ile **Kişi 4** arasında etiketlenir. Mikrofon açıksa **Sen** etiketi ayrıca gösterilir. Numaralar yalnızca o oturum için geçerlidir. Duyum gerçek adları belirlemez. Normal dosya transkripsiyonu bu özelliği kullanmaz.
+
+Core ML ilk kullanımda modeli hazırlarken biraz bekleyebilirsiniz. Dinleniyor yazısını gördüğünüzde ses alımı başlar. Ayrıştırıcı yüklenemezse bir uyarı görünür ve transkripsiyon Sistem etiketiyle sürer. Yeterince güvenilir başlangıç bulunmayan bazı konuşmalar da Sistem olarak kalabilir. Çok kısa yanıtlar, üst üste konuşma, dörtten fazla uzak konuşmacı ve hoparlör yankısı yanlış etiketlere yol açabilir. Aynı anda konuşanlardan baskın olan kişi tercih edilir. Konuşmacı değişiminin doğrulanması metne kısa bir gecikme ekler.
+
+Kopyala, TXT ve SRT çıktılarında kişi etiketleri korunur. Geçmişe kaydetme açıksa yalnızca kesinleşmiş metin, etiketler, zamanlar ve oturum bilgileri kaydedilir. Ses veya kişisel ses profili dosyası oluşturulmaz. Duyum toplantı bitince Swift yardımcı sürecini kapatır.
 
 ## Dosya
 
@@ -24,9 +30,9 @@ Uygulama MLX Whisper Large v3 Turbo modelini Hugging Face önbelleğinden okur. 
 
 ## Geliştirme
 
-macOS 15 veya üstü, Apple Silicon, Xcode Command Line Tools, Python 3.12, uv ve Node.js 24 kullanıldı. Dosya okumak için Homebrew FFmpeg ve ffprobe gerekir. Hazır uygulama Python ile React arayüzünü içerir. Model ve FFmpeg ayrı kalır.
+macOS 15 veya üstü, Apple Silicon, Xcode Command Line Tools, Python 3.12, uv ve Node.js 24 kullanıldı. Dosya okumak için Homebrew FFmpeg ve ffprobe gerekir. Hazır uygulama Python ile React arayüzünü içerir. Sortformer paketin içindedir. Whisper modeli ve FFmpeg ayrı kalır. Swift 6.2 veya daha yeni bir araç zinciri gerekir.
 
-Aşağıdaki komutlar bu README ile aynı dizinde çalıştırılır. Projenin içindeki `work` klasörü derleme alanıdır. Mevcut kurulumda geliştirme ortamı hazırdır. Kaynak koddan başlatmak için `cd ~/Desktop/Workspace/Duyum` ve ardından `.venv/bin/python app.py` çalıştırın. Yeni bir ortam kurmak için şu adımları kullanın.
+Aşağıdaki komutlar bu kılavuzla aynı dizinde çalıştırılır. Projenin içindeki `work` klasörü derleme alanıdır. Mevcut kurulumda geliştirme ortamı hazırdır. Kaynak koddan başlatmak için `cd ~/Desktop/Workspace/Duyum/Duyum_Realtime_Transcription` ve ardından `.venv/bin/python app.py` çalıştırın. Yeni bir ortam kurmak için şu adımları kullanın.
 
 ```bash
 mkdir -p work
@@ -37,9 +43,13 @@ bash compile.sh
 .venv/bin/python app.py
 ```
 
+İlk derlemede SwiftPM, FluidAudio 0.18.8 kaynaklarını getirir. prepare_model.py, sabitlenmiş Sortformer modelini work/models dizinine indirir. Bunlar Git geçmişinde yer almaz.
+
 Uygulama paketini yeniden oluşturmak için `bash package.sh` çalıştırın. Çıktı `work/dist/Duyum.app` olur. Canlı kullanımda izinlerin Duyum adına görünmesi için paketli sürümü tercih edin.
 
 - `Capture.swift` ScreenCaptureKit ile sistem sesi ve isteğe bağlı mikrofonu alır. Görüntü çıkışı eklenmez. Her kaynağı 16 kHz mono PCM’e dönüştürür.
+- `speakers.py` sistem sesini kısa parçalar halinde Swift yardımcısına aktarır ve konuşmacı değişimlerini Whisper’a iletir. Mikrofon bu modelden geçmez.
+- `Speakers/` [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/v0.18.8) ve [Sortformer v2.1](https://huggingface.co/FluidInference/diar-streaming-sortformer-coreml) kullanır. Core ML için CPU ve Neural Engine seçilmiştir. Ana programla iletişim bellek içi borulardan yapılır.
 - `engine.py` FFmpeg, Silero VAD ve MLX Whisper ile ses parçalarını işler.
 - `app.py` PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir.
 - `ui/src` React, Mantine UI ve Tailwind CSS arayüzünü içerir.
@@ -47,19 +57,15 @@ Uygulama paketini yeniden oluşturmak için `bash package.sh` çalıştırın. �
 
 ## Kontroller
 
-```bash
-PYTHONPATH=. .venv/bin/python tests/check.py
-./Duyum.app/Contents/MacOS/Duyum --check-file work/test/konusma.wav
-```
-
-Test örneği macOS Yelda sesinden üretildi. İkinci komut sonucu terminale yazar ve geçmiş oluşturmaz. Swift dönüştürücüsü ve canlı ses paketlerini mikrofon açmadan yeniden sınamak için aşağıdaki komutlar kullanılabilir.
+Aşağıdaki testler sistem sesi veya mikrofon izni gerektirmez. Son iki test Samantha ve Daniel seslerini doğrudan belleğe üretir. Testler ses kaydı oluşturmaz.
 
 ```bash
-mkdir -p work/test
-say -v Yelda -o work/test/ornek.aiff 'Merhaba, bugün toplantıda yeni projemizi konuşacağız. Herkese iyi çalışmalar dilerim.'
-ffmpeg -v error -i work/test/ornek.aiff -ac 2 -ar 48000 work/test/ornek.wav
-sed '/@main struct Capture/,$d' Capture.swift > work/test/Converter.swift
-swiftc -parse-as-library -target arm64-apple-macosx15.0 work/test/Converter.swift tests/Sample.swift -o work/test/Sample
-work/test/Sample work/test/ornek.wav > work/test/audio.pcm
-PYTHONPATH=. .venv/bin/python tests/stream.py work/test/audio.pcm
+export PYTHONPATH=.
+.venv/bin/python tests/check.py
+.venv/bin/python tests/test_speakers.py
+swiftc -module-cache-path "$(cd work && pwd -P)/SwiftModules" tests/Voice.swift -o work/Voice
+.venv/bin/python tests/test_stream_model.py
+.venv/bin/python tests/test_integration.py work/dist/Duyum.app
 ```
+
+Son test için önce paketi derleyin. Test, uygulama paketinin içindeki Swift yardımcısını ve modeli kullanır. Kaynaktan denemek için son komuttaki uygulama yolunu çıkarın.

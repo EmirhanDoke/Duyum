@@ -9,7 +9,7 @@ const theme=createTheme({fontFamily:'Inter Variable, -apple-system, sans-serif',
   colors:{iris:['#f1efff','#e6e2ff','#c8bfff','#ac9aff','#9178fe','#775bee','#6548e2','#553acb','#462bb9','#371d9d']},
   components:{Button:Button.extend({defaultProps:{radius:10}}),Modal:Modal.extend({defaultProps:{radius:18,centered:true,padding:24}})}})
 const languages=[['tr','Türkçe'],['auto','Otomatik'],['en','İngilizce'],['de','Almanca'],['fr','Fransızca'],['es','İspanyolca'],['it','İtalyanca'],['ru','Rusça'],['ar','Arapça'],['nl','Felemenkçe'],['ja','Japonca'],['zh','Çince']].map(([value,label])=>({value,label}))
-const labels={idle:'Hazır',loading:'Model yükleniyor',downloading:'Model indiriliyor',permission:'İzin bekleniyor',live:'Dinleniyor',file:'İşleniyor',finishing:'Tamamlanıyor',done:'Tamamlandı',cancelled:'İptal edildi',error:'Durduruldu'}
+const labels={speakers:'Kişi ayrımı hazırlanıyor',idle:'Hazır',loading:'Model yükleniyor',downloading:'Model indiriliyor',permission:'İzin bekleniyor',live:'Dinleniyor',file:'İşleniyor',finishing:'Tamamlanıyor',done:'Tamamlandı',cancelled:'İptal edildi',error:'Durduruldu'}
 const pages={live:'Canlı transkripsiyon',file:'Ses dosyası',history:'Geçmiş'}
 const initial={status:'idle',rows:[],seconds:0,busy:false,level:0}
 const time=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -49,15 +49,16 @@ function Transcript({rows,busy,status,onCopy,onSave,live}){
     {!rows.length?<div className="empty grow flex flex-col items-center justify-center">
       <div className="illustration">{busy?<Loader type="bars" size={33}/>:<FileText size={34} strokeWidth={1.45}/>}</div>
       <strong>{empty}</strong>
-      <p>{status==='done'?'Ses kaynağını ve konuşma dilini kontrol edin.':busy?(status==='permission'?'Mac’inizdeki sistem sesi iznini onaylayın.':'Konuşma algılandığında metin otomatik olarak güncellenir.'):live?'Katılımcıların iznini aldıktan sonra Başlat’a basın.':'Bir ses dosyası seçip metne dönüştürün.'}</p>
+      <p>{status==='done'?'Ses kaynağını ve konuşma dilini kontrol edin.':busy?(status==='speakers'?'Core ML ilk açılışta modeli hazırlarken biraz bekletebilir.':status==='permission'?'Mac’inizdeki sistem sesi iznini onaylayın.':'Konuşma algılandığında metin otomatik olarak güncellenir.'):live?'Katılımcıların iznini aldıktan sonra Başlat’a basın.':'Bir ses dosyası seçip metne dönüştürün.'}</p>
     </div>:<div className="lines grow" ref={panel} onScroll={e=>{let el=e.currentTarget;pinned.current=el.scrollHeight-el.scrollTop-el.clientHeight<55}}>
       {rows.map((row,i)=><div key={row.src+row.start+i} className={'line '+(row.draft?'draft':'')}>
-        <time>{time(row.start)}</time><div>{row.src!=='Dosya'&&<b>{row.src}{row.draft?' · Taslak':''}</b>}<p>{row.text}</p></div>
+        <time>{time(row.start)}</time><div>{row.src!=='Dosya'&&<b data-source={row.src}>{row.src}{row.draft?' · Taslak':''}</b>}<p>{row.text}</p></div>
       </div>)}</div>}
   </section>
 }
 function App(){
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
+  const [speakers,setSpeakers]=useState(true)
   const [file,setFile]=useState(null),[lang,setLang]=useState('tr'),[mic,setMic]=useState(false),[save,setSave]=useState(true)
   const [history,setHistory]=useState([]),[doc,setDoc]=useState(null),[search,setSearch]=useState(''),[dialog,setDialog]=useState(''),[toast,setToast]=useState('')
   const [pending,setPending]=useState(false),[err,setErr]=useState('')
@@ -93,7 +94,7 @@ function App(){
   function go(k,d=null){if(locked)return;setView(k);setDoc(d);update(initial);setSearch('');setErr('')}
   const choose=()=>run(async()=>{let f=await api.choose();if(f){setFile(f);update(initial)}})
   const openDoc=async id=>{try{go('history',await api.read(id))}catch{setErr('Kayıt açılamadı.')}}
-  const start=()=>run(async()=>{const s=await api.start(view,lang,mic,save);update(s);if(!s.busy)await refresh(api)})
+  const start=()=>run(async()=>{const s=await api.start(view,lang,mic,save,live&&speakers);update(s);if(!s.busy)await refresh(api)})
   const stop=()=>run(async()=>{await api.stop()})
   const key=doc?.id||null
   const working=state.busy, finishing=state.status==='finishing'
@@ -143,7 +144,11 @@ function App(){
           <Button size="md" h={44} miw={137} disabled={!api||pending||finishing} color={working?'red':'iris'} leftSection={finishing?<Loader size={16}/>:working?<Square size={15} fill="currentColor"/>:pick?<Plus size={18}/>:<Play size={16} fill="currentColor"/>} onClick={working?stop:pick?choose:start}>{working?(live?'Durdur':'İptal et'):pick?'Dosya seç':live?'Başlat':'Metne çevir'}</Button>
         </div>
       </section>}
-      {!old&&<div className="helper flex items-center gap-2"><Info size={15}/>{live?(mic?'Toplantıda sessizde olsanız bile mikrofonunuz ve tüm sistem sesleri alınır.':'Tüm sistem sesleri alınır. Kendi sesinizi eklemek için “Sistem + mikrofon”u seçin.'):'Dosyanız Mac’inizde işlenir. Orijinal dosya değişmez.'}</div>}
+      {!old&&<div className="helper flex items-center gap-4 justify-between">
+        <div className="flex items-center gap-2"><Info size={15}/>{live?(mic?'Toplantıda sessizde olsanız bile mikrofonunuz ve tüm sistem sesleri alınır.':'Tüm sistem sesleri alınır. Kendi sesinizi eklemek için “Sistem + mikrofon”u seçin.'):'Dosyanız Mac’inizde işlenir. Orijinal dosya değişmez.'}</div>
+        {live&&<Switch className="speakerSwitch" checked={speakers} disabled={locked} onChange={e=>setSpeakers(e.target.checked)} label="Kişileri ayır" aria-label="Toplantıdaki konuşmacıları ayır"/>}
+      </div>}
+      {live&&state.warning&&<Alert color="yellow" icon={<AlertCircle size={18}/>}>{state.warning}</Alert>}
       {old&&!doc?<div className="paper archive grow">
         <TextInput placeholder="Başlığa göre ara" aria-label="Geçmişte ara" leftSection={<Search size={17}/>} value={search} onChange={e=>setSearch(e.target.value)}/>
         {history.filter(i=>i.title.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))).map(i=><button key={i.id} className="hist flex items-center gap-4" onClick={()=>openDoc(i.id)}>{i.kind==='file'?<FileAudio size={20}/>:<AudioLines size={20}/>}<span className="grow truncate text-left">{i.title}</span><small>{date(i.date)}</small><small>{time(i.seconds)}</small></button>)}
@@ -158,10 +163,12 @@ function App(){
         <Switch checked={save} disabled={locked} onChange={e=>setSave(e.target.checked)} label="Geçmişe otomatik kaydet" description="Tamamlanan metinleri yalnızca bu Mac’te tutar."/>
         <p>Bu tercihler uygulama kapanana kadar geçerlidir. Geçmişten bir transkripti açarak silebilirsiniz.</p>
         <hr/><b>MLX Whisper · Large v3 Turbo</b><p>Model Mac’inizde çalışır. İlk indirmeden sonra konuşmalar internet bağlantısı olmadan da işlenebilir.</p>
+        <b>FluidAudio · Sortformer v2.1</b><p>Canlı toplantıda “Kişileri ayır” açıkken en fazla dört konuşmacı Core ML ile yerel olarak ayrılır. Mikrofon ayrı bir kanaldır.</p>
       </div>:dialog==='delete'?<><p>Bu metin Mac’inizdeki Duyum geçmişinden kalıcı olarak silinecek.</p><div className="flex justify-end gap-2 mt-6"><Button variant="default" onClick={()=>setDialog('')}>Vazgeç</Button><Button color="red" onClick={()=>run(async()=>{await api.remove(key);await refresh(api);setDialog('');go('history')})}>Sil</Button></div></>:<div className="settings">
         <b>Toplantı sesi</b><p>Katılımcıların iznini alın. Zoom veya Meet’te toplantıyı açın ve Başlat’a basın. Diğer uygulamaların sesleri de dahil olur.</p>
         <b>macOS izinleri</b><p>Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünden Duyum’a izin verin. Gerekirse uygulamayı yeniden açın. Görüntü kaydedilmez.</p>
-        <b>Kendi sesiniz</b><p>“Sistem + mikrofon”u seçin ve mikrofon izni verin. Toplantı uygulamasında sessizde olsanız bile mikrofonunuz Duyum’da açık kalır.</p>
+        <b>Kişileri ayır</b><p>Sortformer, sistem sesinde en fazla dört kişiye oturum boyunca numara verir. Üst üste konuşmalar veya çok kısa yanıtlar yanlış etiketlenebilir. Ses dosyası oluşturulmaz.</p>
+        <b>Kendi sesiniz</b><p>“Sistem + mikrofon”u seçin ve mikrofon izni verin. Ayrım açıkken mikrofon “Sen” etiketiyle gösterilir. Toplantı uygulamasında sessizde olsanız bile mikrofonunuz Duyum’da açık kalır.</p>
         <b>Metni kaydetme</b><p>Durdur’a basıp son satırın tamamlanmasını bekleyin. Dışa aktar menüsünden TXT veya SRT seçin.</p></div>}
     </Modal>
     {toast&&<div className="toast" role="status"><Check size={17}/>{toast}</div>}
