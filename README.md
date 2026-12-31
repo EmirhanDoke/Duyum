@@ -12,6 +12,8 @@ Depoyu klonlayın veya ZIP olarak indirip açın. Terminal’de `install.sh` dos
 bash install.sh
 ```
 
+`bash installer.sh` de aynı kurulum menüsünü açar. Her iki komut da aynı seçenekleri kabul eder. Kurulum sırasında `.pkg` dosyası oluşturulmaz.
+
 ### Kurulum seçenekleri
 
 | Menü | İmzalama | Güncelleme sırasında |
@@ -112,6 +114,16 @@ Betik sırasıyla şu işlemleri yapar.
 6. Doğrulanan paketi tek işlemde Uygulamalar klasörüne yükler. Proje klasöründe ikinci bir `.app` kopyası bırakmaz.
 
 Derleme veya imza doğrulaması başarısız olursa kurulu sürüm korunur. Güncelleme, `~/Library/Application Support/Duyum/` klasöründeki **transkripsiyon geçmişine** dokunmaz ve macOS izinlerini sıfırlamaz.
+
+### Ayrı bir .pkg kurulum dosyası oluşturma
+
+```bash
+bash build-pkg.sh
+```
+
+Bu komut `/Applications/Duyum.app` içindeki sürümü paketler. Kaynak kodu derlemez ve kurulu uygulamayı değiştirmez. Farklı bir uygulama kopyası için `bash build-pkg.sh "/klasör/Duyum.app"` çalıştırabilirsiniz.
+
+Çıktı `work/dist/Duyum-<sürüm>.pkg` dosyasıdır. Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter onayı yoktur.
 
 ### İmzalama ve macOS izinleri
 
