@@ -45,6 +45,7 @@ MESSAGES = {
         'Could not open the file. This Mac may not support its audio format, or the file may be damaged.',
     'Ses dönüşümü tamamlanamadı.': 'Could not finish converting the audio.',
     'Ses 16 kHz mono biçimine dönüştürülemedi.': 'Could not convert audio to 16 kHz mono.',
+    'Dosyanın kalan kısmı kişi ayrımı olmadan işlenecek.': 'The rest of the file will be transcribed without speaker labels.',
     'Toplantı metni “Sistem” etiketiyle devam edecek.': 'Transcription will continue with the “System” label.',
 }
 

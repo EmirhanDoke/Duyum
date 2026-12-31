@@ -188,6 +188,7 @@ function App({mode, setMode, setLanguage}){
   const compact=useMediaQuery('(max-width: 1060px)')
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
   const [speakers,setSpeakers]=useState(true)
+  const [fileSpeakers,setFileSpeakers]=useState(false)
   const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'standard')
   const [engine,setEngine]=useState(document.documentElement.dataset.engine || 'whisper')
   const [model,setModel]=useState(null)
@@ -316,11 +317,14 @@ function App({mode, setMode, setLanguage}){
   function go(k,d=null){if(locked)return;setView(k);setDoc(d);update(initial);setSearch('');setErr('');setToast('')}
   const choose=()=>run(async()=>{let f=await api.choose();if(f){setFile(f);update(initial)}})
   const openDoc=async id=>{try{go('history',await api.read(id))}catch{setErr(t.readError)}}
-  const start=()=>run(async()=>{setModelError('');const s=await api.start(view,lang,mic,save,live&&speakers);update(s);if(!s.busy)await refresh(api)})
+  const start=()=>run(async()=>{setModelError('');const s=await api.start(view,lang,mic,save,live ? speakers : fileSpeakers);update(s);if(!s.busy)await refresh(api)})
   const stop=()=>run(async()=>{await api.stop()})
   const key=doc?.id||null
   const working=state.busy, finishing=state.status==='finishing'
   const pick=view==='file'&&!file
+  const speakerSwitch = <Switch className="speakerSwitch" checked={live ? speakers : fileSpeakers}
+    disabled={locked} label={t.diarize}
+    onChange={e => (live ? setSpeakers : setFileSpeakers)(e.target.checked)}/>
   const langSelect = <Select aria-label={t.speechLanguage} className="language"
     data={engine === 'tinyasr' ? t.languages.filter(item => item.value !== 'auto') : t.languages} maxDropdownHeight={154} comboboxProps={{middlewares:{flip:true,shift:true,size:true}}}
     value={lang} onChange={v => {setLang(v || lang);setModelError('')}} disabled={locked} allowDeselect={false}
@@ -367,8 +371,7 @@ function App({mode, setMode, setLanguage}){
             {primary}
             <time className="timer" role="timer" aria-label={t.elapsed}>{time(state.seconds)}</time>
           </div>
-          <Switch className="speakerSwitch" checked={speakers} disabled={locked}
-            onChange={e => setSpeakers(e.target.checked)} label={t.diarize}/>
+          {speakerSwitch}
           <div className="preferences">
             {langSelect}
             <Select aria-label={t.audioSource} className={mic ? 'source withMic' : 'source'}
@@ -384,7 +387,10 @@ function App({mode, setMode, setLanguage}){
             leftSection={<FolderOpen size={17}/>} disabled={!api || pending}
             onClick={() => run(() => api.open_history_folder())}>{t.openFolder}</Button>}
           {doc && <Button ml="auto" variant="subtle" color="red" leftSection={<Trash2 size={16}/>} onClick={() => setDialog('delete')}>{t.delete}</Button>}
-          {!old && <div className="preferences">{langSelect}{primary}</div>}
+          {!old && <>
+            {speakerSwitch}
+            <div className="preferences">{langSelect}{primary}</div>
+          </>}
         </>}
       </header>
       {downloading && !dialog && <Alert icon={<Loader size={16}/>}>{t.status.downloading}…</Alert>}
@@ -392,7 +398,7 @@ function App({mode, setMode, setLanguage}){
         onClose={() => setModelError('')}>{t[modelError]}</Alert>}
       {(err || state.error) && <Alert color="red" icon={<AlertCircle size={18}/>} withCloseButton
         closeButtonLabel={t.close} onClose={() => {setErr('');update({...state,error:''})}}>{err || state.error}</Alert>}
-      {live && state.warning && <Alert color="yellow" icon={<AlertCircle size={18}/>}>{state.warning}</Alert>}
+      {!old && state.warning && <Alert color="yellow" icon={<AlertCircle size={18}/>}>{state.warning}</Alert>}
 
       {view === 'file' && <div className="fileBox">
         <button disabled={locked || !api} className="choose" onClick={choose}>

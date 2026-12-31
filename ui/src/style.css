@@ -71,8 +71,7 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
 .mantine-SegmentedControl-label[data-active] { color:var(--violet) }
 .timer { font-variant-numeric:tabular-nums; font-size:18px; letter-spacing:.01em; font-weight:560; color:var(--ink) }
 .preferences { gap:10px }
-.file .preferences,.speakerSwitch { margin-left:auto }
-.speakerSwitch { flex-shrink:0; margin-right:5px }
+.speakerSwitch { margin-left:auto; flex-shrink:0; margin-right:5px }
 .speakerSwitch .mantine-Switch-body { align-items:center; min-height:var(--control) }
 .speakerSwitch .mantine-Switch-label { font-size:13.5px; font-weight:530; color:var(--secondary); cursor:pointer }
 .speakerSwitch .mantine-Switch-track { cursor:pointer }
@@ -155,6 +154,12 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
   .speakerSwitch { margin-right:0 }
   .toolbar .primary { min-width:102px }
 }
+@media(max-width:680px) {
+  .toolbar.file { display:grid; grid-template-columns:var(--control) 1fr auto; gap:7px 12px; padding-block:8px }
+  .file .separator { display:none }
+  .file .preferences { grid-column:1/-1; display:grid; grid-template-columns:1fr auto }
+  .file .language { width:100%; min-width:0 }
+}
 @media(max-width:575px) {
   :root { --gutter:10px; --control:38px }
   .toolbar { min-height:62px; gap:7px }
@@ -162,9 +167,7 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
   .toolbar .primary { min-width:95px; padding-inline:12px; font-size:13px }
   .timer { font-size:15px }
   .session { gap:12px }
-  .file h1,.file .separator,.memory>span { display:none }
-  .file .preferences { flex:1; display:grid; grid-template-columns:1fr auto }
-  .file .language { width:100%; min-width:0 }
+  .memory>span { display:none }
   .transcript { border-radius:13px }
   .lines { padding:4px 15px 16px }
   .line { padding:12px 0 }

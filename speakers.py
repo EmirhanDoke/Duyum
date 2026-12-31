@@ -1,4 +1,4 @@
-"""Live system-audio routing. No audio files or per-user speaker profiles."""
+"""Streaming speaker labels for system audio and files. No persistent voice profiles."""
 from collections import deque
 from pathlib import Path
 import os
@@ -83,8 +83,10 @@ class Worker:
 
 
 class LiveSpeakers:
-    """Delay system audio until confirmed predictions arrive, then cut at stable turns."""
-    def __init__(self, emit, warn, worker=Worker, track=Track, cancel=None):
+    """Delay incoming audio until predictions arrive, then cut at stable turns."""
+    def __init__(self, emit, warn, worker=Worker, track=Track, cancel=None, *, live=True):
+        self.live = live
+        self.fallback = 'Sistem' if live else 'Dosya'
         self.emit, self.warn, self.make_track = emit, warn, track
         self.pending = deque()
         self.lookahead = deque()
@@ -94,7 +96,7 @@ class LiveSpeakers:
         self.slot = None
         self.silent = 0
         self.labels = {}
-        self.track = self._track('Sistem')
+        self.track = self._track(self.fallback)
         self.worker = None
         try:
             self.worker = worker(cancel=cancel)
@@ -103,7 +105,7 @@ class LiveSpeakers:
                 self.warn(str(e))
 
     def _track(self, label):
-        return self.make_track(lambda *args: self.emit(label, *args), True)
+        return self.make_track(lambda *args: self.emit(label, *args), self.live)
 
     def _route(self, final=False):
         # A change needs 3 consecutive dominant frames. Don't alternate labels on overlap.
@@ -122,7 +124,7 @@ class LiveSpeakers:
             self.silent = self.silent + 1 if candidate is None else 0
             if self.slot is not None and self.silent >= 10 and not self.track.frames:
                 self.slot = None
-                self.track = self._track('Sistem')
+                self.track = self._track(self.fallback)
 
     def _infer(self, raw):
         try:
@@ -141,7 +143,7 @@ class LiveSpeakers:
             self.close()
             self._route(True)
             self.track.flush()
-            self.track = self._track('Sistem')
+            self.track = self._track(self.fallback)
             while self.pending:
                 self.track.feed(*self.pending.popleft())
         self._route()

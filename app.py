@@ -102,6 +102,7 @@ class Bridge:
         self._stop = threading.Event()
         self._busy = False
         self._level = self._tick = self._began = self._elapsed = 0.
+        self._meta = {}
         self._rows = []
         self._draft = {}
         self._status = 'idle'
@@ -242,11 +243,13 @@ class Bridge:
             self._file = Path(chosen(value))
             return dict(name=self._file.name,size=self._file.stat().st_size)
 
-    def start(self, kind, lang, mic, save, speakers=True):
+    def start(self, kind, lang, mic, save, speakers=None):
         with self._lock:
             self._check_language(lang)
             if self._busy or self._downloading or kind not in ('live','file'):
                 raise ValueError(self._text('Oturum başlatılamadı.'))
+            if speakers is None:
+                speakers = kind == 'live'
             path = self._file if kind == 'file' else None
             if kind == 'file' and (not path or not path.is_file()):
                 raise ValueError(self._text('Ses dosyasını yeniden seçin.'))
@@ -264,7 +267,7 @@ class Bridge:
             self._level = self._began = self._elapsed = self._total = 0.
             optimized = kind == 'live' and self._live_mode() == 'optimized'
             self._thread = threading.Thread(target=self._run,
-                args=(path,lang,mic,save,speakers and not path,optimized),daemon=True)
+                args=(path,lang,mic,save,speakers,optimized),daemon=True)
             self._thread.start()
             return self.state()
 
@@ -317,15 +320,16 @@ class Bridge:
             diarizer = None
             track_type = partial(audio.Track, optimized=True) if optimized else audio.Track
             try:
+                if speakers:
+                    self._status = 'speakers'
+                    diarizer = LiveSpeakers(emit, self._speaker_warning, track=track_type,
+                                            cancel=self._stop, live=path is None)
+                    if self._stop.is_set():
+                        return
+                    tracks['Dosya' if path else 'Sistem'] = diarizer
                 if path:
                     stream = audio.file_audio(path,self._stop,self._file_ready,self._attach)
                 else:
-                    if speakers:
-                        self._status = 'speakers'
-                        diarizer = LiveSpeakers(emit,self._speaker_warning,track=track_type,cancel=self._stop)
-                        if self._stop.is_set():
-                            return
-                        tracks['Sistem'] = diarizer
                     self._status = 'permission'
                     stream = audio.live_audio(mic,self._stop,self._ready,self._meter,self._attach)
                 with closing(stream):
@@ -338,6 +342,8 @@ class Bridge:
                         tracks[src].feed(buf,end,preview)
                         if path:
                             self._elapsed = end
+                if path and self._stop.is_set():
+                    return
                 self._status = 'finishing'
                 for track in tracks.values():
                     track.flush()
@@ -413,7 +419,10 @@ class Bridge:
     def _messages(self):
         warning = self._text(self._warning)
         if warning:
-            warning += ' ' + self._text('Toplantı metni “Sistem” etiketiyle devam edecek.')
+            if self._meta.get('kind') == 'file':
+                warning += ' ' + self._text('Dosyanın kalan kısmı kişi ayrımı olmadan işlenecek.')
+            else:
+                warning += ' ' + self._text('Toplantı metni “Sistem” etiketiyle devam edecek.')
         return dict(error=self._text(self._error), warning=warning)
 
     def state(self, rev=-1):

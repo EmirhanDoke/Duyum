@@ -83,7 +83,7 @@ Uygulamanın imzası korunur. Kurulum paketinin kendi imzası ve Apple noter ona
 | Aşama | Uygulama |
 | --- | --- |
 | Ses girişi | [Capture.swift](../Capture.swift) sistem sesini ve isteğe bağlı mikrofonu ScreenCaptureKit ile alır. Görüntü çıkışı eklemez. [FileAudio.swift](../FileAudio.swift) ses dosyalarında AVAudioFile, videoların ilk ses parçasında AVAssetReader kullanır. AVAudioConverter sesi 16 kHz mono Float32 PCM’e dönüştürür. |
-| Konuşmacılar | [speakers.py](../speakers.py) sistem sesini bellek içi borularla [Swift yardımcısına](../Speakers/) aktarır. FluidAudio ve Sortformer v2.1, Core ML üzerinden CPU ve Neural Engine kullanır. Mikrofon ayrı işlenir. Oturum bitince yardımcı kapanır. |
+| Konuşmacılar | [speakers.py](../speakers.py) sistem sesini veya dosyadan çözülen sesi bellek içi borularla [Swift yardımcısına](../Speakers/) aktarır. FluidAudio ve Sortformer v2.1, Core ML üzerinden CPU ve Neural Engine kullanır. Mikrofon ayrı işlenir. Dosyalarda yalnızca kesinleşen bölümler seçili motora iletilir. Oturum bitince yardımcı kapanır. |
 | Konuşma algılama | [engine.py](../engine.py), Silero VAD ile konuşma sınırlarını bulur. Standart ve Optimize modları aynı bitiş kurallarını kullanır. |
 | Metne çevirme | [engine.py](../engine.py) MLX Whisper’ı yönetir. [tiny_asr.py](../tiny_asr.py) dil paketlerinin bütünlüğünü denetler ve TinyASR için kaynak başına ayrı akış tutar. |
 | Arayüz | [app.py](../app.py) PyWebView köprüsünü, geçmişi ve dışa aktarmayı yönetir. [React, Mantine ve Tailwind CSS arayüzü](../ui/src/) yeni satırları ve geçici taslakları mevcut metne ekler. |

@@ -147,11 +147,15 @@ Bu aralıklar taslak istekleri arasındaki süredir. Metnin görünme süresi Ma
 
 ## Dosyalar ve dışa aktarma
 
-**Ses dosyası → Dosya seç → Metne çevir** adımlarını izleyin. Duyum WAV, M4A, MP3 ve FLAC dosyalarını ya da MP4 ve MOV videolarındaki ilk ses parçasını işler. Kaynak dosya değişmez. **Kişileri ayır** yalnızca canlı toplantılarda çalışır.
+1. **Ses dosyası → Dosya seç** ile bir kayıt açın. Duyum WAV, M4A, MP3 ve FLAC dosyalarını ya da MP4 ve MOV videolarındaki ilk ses parçasını işler.
+2. Birden fazla konuşmacı varsa **Kişileri ayır** seçeneğini açın. Dosyalarda varsayılan olarak kapalıdır ve canlı toplantı ayarından bağımsızdır.
+3. **Metne çevir**’e basın. **Ayarlar**’da seçtiğiniz MLX Whisper veya TinyASR metni üretir. Sortformer en fazla dört konuşmacıyı **Kişi 1**, **Kişi 2** gibi etiketlerle gösterir. Kaynak dosya değişmez.
+
+Kişi etiketleri ve zaman damgaları geçmişte ve dışa aktarılan belgelerde korunur. Kişi ayrımı ek işlem süresi gerektirir. Ayrıştırıcı yüklenemezse Duyum uyarı verir ve metni kişi etiketleri olmadan üretir.
 
 | Canlı toplantı · Karanlık tema | Ses dosyası · Hafif karanlık tema |
 | :---: | :---: |
-| [![İngilizce arayüzde iki konuşmacı ve mikrofon için ayrı etiketler](docs/screenshots/live-en.png)](docs/screenshots/live-en.png) | [![Türkçe bir kaydın zaman damgalı metni ve dışa aktarma menüsü](docs/screenshots/audio-file.png)](docs/screenshots/audio-file.png) |
+| [![İngilizce arayüzde iki konuşmacı ve mikrofon için ayrı etiketler](docs/screenshots/live-en.png)](docs/screenshots/live-en.png) | [![Kişi 1 ve Kişi 2 etiketli dosya transkripti ve dışa aktarma menüsü](docs/screenshots/audio-file.png)](docs/screenshots/audio-file.png) |
 
 *Görüntüler Duyum’dan alındı. Örnek konuşmalar yapay seslerle oluşturuldu.*
 
