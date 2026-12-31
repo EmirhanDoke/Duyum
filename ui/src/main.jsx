@@ -1,7 +1,8 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {MantineProvider,Button,Menu,Select,Switch,Modal,Progress,Loader,Alert,TextInput,createTheme} from '@mantine/core'
-import {AudioLines,Radio,FileAudio,History,Monitor,Mic,Languages,ChevronDown,Copy,Download,FileText,Play,Square,Settings2,Trash2,LockKeyhole,Check,Plus,FolderOpen,Search,Cpu,Info,Subtitles,ShieldCheck,ArrowLeft,FileUp,AlertCircle} from 'lucide-react'
+import {MantineProvider,Button,Menu,Select,Switch,Modal,Progress,Loader,Alert,TextInput,Drawer,createTheme} from '@mantine/core'
+import {useMediaQuery} from '@mantine/hooks'
+import {AudioLines,Radio,FileAudio,History,Monitor,Mic,Languages,ChevronDown,Copy,Download,FileText,Play,Square,Settings2,Trash2,PanelLeft,Check,Plus,PanelLeftClose,Search,CircleHelp,Subtitles,ArrowLeft,FileUp,AlertCircle} from 'lucide-react'
 import '@mantine/core/styles.css'
 import './style.css'
 
@@ -10,53 +11,88 @@ const theme=createTheme({fontFamily:'Inter Variable, -apple-system, sans-serif',
   components:{Button:Button.extend({defaultProps:{radius:10}}),Modal:Modal.extend({defaultProps:{radius:18,centered:true,padding:24}})}})
 const languages=[['tr','Türkçe'],['auto','Otomatik'],['en','İngilizce'],['de','Almanca'],['fr','Fransızca'],['es','İspanyolca'],['it','İtalyanca'],['ru','Rusça'],['ar','Arapça'],['nl','Felemenkçe'],['ja','Japonca'],['zh','Çince']].map(([value,label])=>({value,label}))
 const labels={speakers:'Kişi ayrımı hazırlanıyor',idle:'Hazır',loading:'Model yükleniyor',downloading:'Model indiriliyor',permission:'İzin bekleniyor',live:'Dinleniyor',file:'İşleniyor',finishing:'Tamamlanıyor',done:'Tamamlandı',cancelled:'İptal edildi',error:'Durduruldu'}
-const pages={live:'Canlı transkripsiyon',file:'Ses dosyası',history:'Geçmiş'}
 const initial={status:'idle',rows:[],seconds:0,busy:false,level:0}
 const time=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(n=>String(n).padStart(2,'0')).join(':')
 const date=t=>new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function logo(){
   return <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#694ce8" rx="12"/>{[7,15,25,13,19,8].map((h,i)=><rect key={i} x={6.6+i*4.7} y={20-h/2} width="3.25" height={h} rx="2" fill={i===4?'#87ffe1':'white'}/>)}</svg>
 }
-function Wave({active,level}){
-  const [env,setEnv]=useState([])
-  useEffect(()=>{if(active)setEnv(a=>[...a.slice(-119),level]);else setEnv([])},[active,level])
-  return <svg className="wave" aria-hidden="true" viewBox="0 0 600 150" preserveAspectRatio="none">
-    <defs><linearGradient id="bars"><stop stopColor="#7369ff" stopOpacity=".35"/><stop offset=".22" stopColor="#9774ff"/><stop offset=".47" stopColor="#b1a1ff"/><stop offset=".74" stopColor="#60c8ff"/><stop offset="1" stopColor="#5bf0de" stopOpacity=".5"/></linearGradient></defs>
-    <g fill="url(#bars)">{Array.from({length:120},(_,i)=>{
-      let y=i/120
-      const g=(c,w)=>Math.exp(-(((y-c)/w)**2))
-      const amp=(g(.17,.058)*37+g(.34,.064)*115+g(.46,.047)*46+g(.62,.095)*98+g(.8,.06)*43+g(.94,.035)*13)
-      const h=active?3+125*(env[env.length-120+i]||0):3+amp*(.35+.66*Math.pow(Math.sin(i*67.1+Math.sin(i*5)),2))
-      return <rect key={i} x={i*5} y={75-h/2} height={h} width="2.65" rx="1.32"/>
-    })}</g></svg>
-}
-function Transcript({rows,busy,status,onCopy,onSave,live}){
-  const panel=useRef(null), pinned=useRef(true)
-  const confirmed=rows.filter(r=>!r.draft)
-  useEffect(()=>{if(panel.current && pinned.current) panel.current.scrollTop=panel.current.scrollHeight},[rows])
-  const empty=status==='done'?'Konuşma algılanmadı':busy?(status==='live'?'Konuşma bekleniyor…':labels[status]+'…'):'Transkript burada görünecek'
-  return <section className="paper transcript flex flex-col">
-    <div className="bar flex items-center justify-between">
-      <div className="flex items-center gap-3"><h2>Transkript</h2>{rows.length>0&&<span className="count">{confirmed.reduce((n,r)=>n+r.text.split(/\s+/).length,0)} kelime</span>}</div>
-      <div className="flex items-center gap-1">
-        <Button color="gray" variant="subtle" size="sm" disabled={!confirmed.length} leftSection={<Copy size={15}/>} onClick={onCopy}>Kopyala</Button>
-        <Menu position="bottom-end" shadow="md" width={210}>
-          <Menu.Target><Button color="gray" variant="default" size="sm" disabled={!confirmed.length} leftSection={<Download size={16}/>} rightSection={<ChevronDown size={14}/>}>Dışa aktar</Button></Menu.Target>
-          <Menu.Dropdown>{[['txt','Metin (.txt)',FileText],['srt','Altyazı (.srt)',Subtitles]].map(([k,l,I])=><Menu.Item key={k} leftSection={<I size={16}/>} onClick={()=>onSave(k)}>{l}</Menu.Item>)}</Menu.Dropdown>
-        </Menu>
+function Transcript({rows, busy, status, onCopy, onSave}) {
+  const panel = useRef(null)
+  const pinned = useRef(true)
+  const hasText = rows.some(row => !row.draft)
+  useEffect(() => {
+    const el = panel.current
+    if (el && pinned.current) el.scrollTop = el.scrollHeight
+  }, [rows])
+
+  let empty = 'Transkript burada görünecek'
+  if (status === 'done') empty = 'Konuşma algılanmadı'
+  if (busy) empty = status === 'live' ? 'Konuşma bekleniyor…' : labels[status] + '…'
+  if (status === 'permission') empty = 'Mac’inizde sistem sesi iznini onaylayın.'
+
+  return <section className="transcript" aria-label="Transkript">
+    {rows.length ? (
+      <div className="lines" ref={panel} tabIndex={0} aria-label="Transkript metni"
+        onScroll={({currentTarget: el}) => {
+          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 55
+        }}>
+        {rows.map((row, i) => (
+          <article key={row.src + row.start + i} className={'line' + (row.draft ? ' draft' : '')}>
+            <div className="lineMeta">
+              {row.src !== 'Dosya' && <b data-source={row.src}>{row.src}</b>}
+              <time>{time(row.start)}</time>
+              {row.draft && <span>Taslak</span>}
+            </div>
+            <p>{row.text}</p>
+          </article>
+        ))}
       </div>
+    ) : (
+      <div className="empty" role="status">
+        {busy && status !== 'live' && <Loader size={17}/>}
+        {empty}
+      </div>
+    )}
+    <div className="actions" role="group" aria-label="Transkript işlemleri">
+      <Button variant="subtle" color="gray" disabled={!hasText} leftSection={<Copy size={16}/>} onClick={onCopy}>
+        Kopyala
+      </Button>
+      <Menu position="top-end" shadow="sm" width={184}>
+        <Menu.Target>
+          <Button variant="subtle" color="gray" disabled={!hasText}
+            leftSection={<Download size={16}/>} rightSection={<ChevronDown size={14}/>}>
+            Dışa aktar
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item leftSection={<FileText size={16}/>} onClick={() => onSave('txt')}>Metin (.txt)</Menu.Item>
+          <Menu.Item leftSection={<Subtitles size={16}/>} onClick={() => onSave('srt')}>Altyazı (.srt)</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
     </div>
-    {!rows.length?<div className="empty grow flex flex-col items-center justify-center">
-      <div className="illustration">{busy?<Loader type="bars" size={33}/>:<FileText size={34} strokeWidth={1.45}/>}</div>
-      <strong>{empty}</strong>
-      <p>{status==='done'?'Ses kaynağını ve konuşma dilini kontrol edin.':busy?(status==='speakers'?'Core ML ilk açılışta modeli hazırlarken biraz bekletebilir.':status==='permission'?'Mac’inizdeki sistem sesi iznini onaylayın.':'Konuşma algılandığında metin otomatik olarak güncellenir.'):live?'Katılımcıların iznini aldıktan sonra Başlat’a basın.':'Bir ses dosyası seçip metne dönüştürün.'}</p>
-    </div>:<div className="lines grow" ref={panel} onScroll={e=>{let el=e.currentTarget;pinned.current=el.scrollHeight-el.scrollTop-el.clientHeight<55}}>
-      {rows.map((row,i)=><div key={row.src+row.start+i} className={'line '+(row.draft?'draft':'')}>
-        <time>{time(row.start)}</time><div>{row.src!=='Dosya'&&<b data-source={row.src}>{row.src}{row.draft?' · Taslak':''}</b>}<p>{row.text}</p></div>
-      </div>)}</div>}
   </section>
 }
+
+function Sidebar({view, locked, navigate, showDialog}) {
+  return <nav id="navigation" aria-label="Ana menü">
+    <div className="brand">{logo()}Duyum</div>
+    {[[Radio,'live','Canlı toplantı'],[FileAudio,'file','Ses dosyası'],[History,'history','Geçmiş']].map(([Icon,k,label]) =>
+      <button key={k} className="nav" disabled={locked} onClick={() => navigate(k)}
+        aria-current={k === view ? 'page' : undefined}>
+        <Icon size={18}/>{label}
+      </button>
+    )}
+    <div className="navBottom">
+      <button className="nav" onClick={() => showDialog('help')}><CircleHelp size={18}/>Nasıl kullanılır?</button>
+      <button className="nav" onClick={() => showDialog('settings')}><Settings2 size={18}/>Ayarlar</button>
+    </div>
+  </nav>
+}
+
 function App(){
+  const [menuOpen,setMenuOpen]=useState(false)
+  const compact=useMediaQuery('(max-width: 1030px)')
   const [view,setView]=useState('live'),[state,setState]=useState(initial),[api,setApi]=useState(null)
   const [speakers,setSpeakers]=useState(true)
   const [file,setFile]=useState(null),[lang,setLang]=useState('tr'),[mic,setMic]=useState(false),[save,setSave]=useState(true)
@@ -99,63 +135,96 @@ function App(){
   const key=doc?.id||null
   const working=state.busy, finishing=state.status==='finishing'
   const pick=view==='file'&&!file
-  const langSelect=<Select aria-label="Konuşma dili" data={languages} value={lang} onChange={v=>setLang(v||lang)} disabled={locked} allowDeselect={false} leftSection={<Languages size={17}/>} rightSection={<ChevronDown size={15}/>} size="sm" w={153}/>
-  return <div className="shell flex">
-    <aside className="flex flex-col">
-      <div className="brand flex items-center gap-3">{logo()}Duyum</div>
-      <nav>{[[Radio,'live','Canlı toplantı'],[FileAudio,'file','Ses dosyası'],[History,'history','Geçmiş']].map(([I,k,l])=>
-        <button key={k} className={'nav '+(k===view?'selected':'')} disabled={locked} onClick={()=>{if(view!==k||doc)go(k)}} aria-current={k===view?'page':undefined}><I size={19}/>{l}</button>)}</nav>
-      <div className="recent grow">
-        <h3>Son transkriptler</h3>
-        {history.length===0?<p>Tamamlanan transkriptler burada listelenir.</p>:history.slice(0,6).map(item=>
-          <button key={item.id} className="recentItem" disabled={locked} onClick={()=>openDoc(item.id)}>{item.kind==='live'?<AudioLines size={17}/>:<FileAudio size={17}/>}<span className="truncate">{item.title}<small>{date(item.date)}</small></span></button>)}
-      </div>
-      <button className="nav" onClick={()=>setDialog('settings')}><Settings2 size={19}/>Ayarlar</button>
-      <div className="privacy flex items-center gap-2"><LockKeyhole size={14}/>Yerel işlem</div>
-    </aside>
-    <main className="flex flex-col min-w-0 grow">
-      <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">{doc&&<button className="back" onClick={()=>go('history')}><ArrowLeft size={14}/> Geçmiş</button>}
-          <h1 className="truncate">{doc?.title||pages[view]}</h1>
-          <p>{doc?date(doc.date)+'  ·  '+time(doc.seconds):live?'Zoom, Google Meet ve diğer uygulamalardaki konuşmaları yazıya çevirin.':old?'Bu Mac’te saklanan transkriptleriniz.':'Mac’inizden bir ses veya video dosyası seçin.'}</p>
-        </div>
-        {doc?<Button variant="light" color="red" leftSection={<Trash2 size={16}/>} onClick={()=>setDialog('delete')}>Sil</Button>:<button className="engine" onClick={()=>setDialog('settings')}><Cpu size={16}/>Whisper Large v3 Turbo</button>}
-      </header>
-      {err||state.error?<Alert color="red" icon={<AlertCircle size={18}/>} withCloseButton onClose={()=>{setErr('');update({...state,error:''})}}>{err||state.error}</Alert>:null}
-      {!old&&<section className="paper console">
-        {live?<div className="hero flex items-center">
-          <div className="clock"><div className="status" role="status"><i className={working?'on':''}/>{labels[state.status]}</div>
-          <div className="timer">{time(state.seconds)}</div></div>
-          <Wave active={state.status==='live'} level={state.level}/>
-        </div>:<div className="fileBox">
-          <button disabled={locked} className="choose flex items-center justify-center gap-5 w-full" onClick={choose}>
-            <span className="upload">{file?<FileAudio size={25}/>:<FileUp size={25}/>}</span>
-            <div className="min-w-0 text-left"><strong className="truncate block">{file?.name||'Ses dosyası seçin'}</strong>
-            <p>{file?(file.size/1048576).toFixed(2)+' MB  ·  '+(working?labels[state.status]+'  '+time(state.seconds)+(state.total?' / '+time(state.total):''):'Dosyayı değiştirmek için tıklayın'):'MP3, WAV, M4A, FLAC, OGG, MP4 ve diğer biçimler'}</p></div>
-            {!working&&<FolderOpen size={20}/>}
-          </button>
-          {working&&<Progress size="sm" animated={!state.total} value={state.total?Math.min(100,state.seconds/state.total*100):100}/>}
-        </div>}
-        <div className="controls flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-          {live&&<Select aria-label="Ses kaynağı" size="sm" disabled={locked} allowDeselect={false} value={mic?'both':'system'} onChange={v=>setMic(v==='both')} leftSection={mic?<Mic size={17}/>:<Monitor size={17}/>} rightSection={<ChevronDown size={15}/>} w={202} data={[{label:'Sistem sesi',value:'system'},{label:'Sistem + mikrofon',value:'both'}]}/>}
-          {langSelect}
+  const langSelect = <Select aria-label="Konuşma dili" className="language" data={languages}
+    value={lang} onChange={v => setLang(v || lang)} disabled={locked} allowDeselect={false}
+    leftSection={<Languages size={17}/>} rightSection={<ChevronDown size={14}/>}/>
+  const primary = <Button className="primary" disabled={!api || pending || finishing}
+    color={working ? 'red' : 'iris'} onClick={working ? stop : pick ? choose : start}
+    leftSection={finishing ? <Loader size={15}/> : working ? <Square size={13} fill="currentColor"/> :
+      pick ? <Plus size={16}/> : <Play size={14} fill="currentColor"/>}>
+    {working ? (live ? 'Durdur' : 'İptal et') : pick ? 'Dosya seç' : live ? 'Başlat' : 'Metne çevir'}
+  </Button>
+  const sidebar = <Sidebar view={view} locked={locked}
+    navigate={next => {
+      if (next !== view || doc) go(next)
+      if (compact) setMenuOpen(false)
+    }}
+    showDialog={name => {
+      if (compact) setMenuOpen(false)
+      setDialog(name)
+    }}/>
+  const toggleLabel = menuOpen ? 'Menüyü kapat' : 'Menüyü aç'
+  const matches = old && !doc ? history.filter(i => i.title.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))) : []
+
+  return <div className="shell">
+    {compact ? (
+      <Drawer opened={menuOpen} onClose={() => setMenuOpen(false)} position="left" size={238}
+        withCloseButton={false} padding={0} overlayProps={{opacity:.18}} aria-label="Gezinme">
+        <button className="menuToggle dismiss" aria-label="Menüyü kapat" onClick={() => setMenuOpen(false)}>
+          <PanelLeftClose size={19}/>
+        </button>
+        {sidebar}
+      </Drawer>
+    ) : menuOpen && <aside>{sidebar}</aside>}
+    <main>
+      <header className="toolbar">
+        <button className="menuToggle" title={toggleLabel} aria-label={toggleLabel}
+          aria-controls={menuOpen ? 'navigation' : undefined} aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(open => !open)}>
+          {menuOpen ? <PanelLeftClose size={20}/> : <PanelLeft size={20}/>}
+        </button>
+        <span className="separator" aria-hidden="true"/>
+        {live ? <>
+          <h1 className="sr-only">Canlı transkripsiyon</h1>
+          <div className="session">
+            {primary}
+            <time className="timer" role="timer" aria-label="Geçen süre">{time(state.seconds)}</time>
           </div>
-          <Button size="md" h={44} miw={137} disabled={!api||pending||finishing} color={working?'red':'iris'} leftSection={finishing?<Loader size={16}/>:working?<Square size={15} fill="currentColor"/>:pick?<Plus size={18}/>:<Play size={16} fill="currentColor"/>} onClick={working?stop:pick?choose:start}>{working?(live?'Durdur':'İptal et'):pick?'Dosya seç':live?'Başlat':'Metne çevir'}</Button>
-        </div>
-      </section>}
-      {!old&&<div className="helper flex items-center gap-4 justify-between">
-        <div className="flex items-center gap-2"><Info size={15}/>{live?(mic?'Toplantıda sessizde olsanız bile mikrofonunuz ve tüm sistem sesleri alınır.':'Tüm sistem sesleri alınır. Kendi sesinizi eklemek için “Sistem + mikrofon”u seçin.'):'Dosyanız Mac’inizde işlenir. Orijinal dosya değişmez.'}</div>
-        {live&&<Switch className="speakerSwitch" checked={speakers} disabled={locked} onChange={e=>setSpeakers(e.target.checked)} label="Kişileri ayır" aria-label="Toplantıdaki konuşmacıları ayır"/>}
+          <div className="preferences">
+            <Switch className="speakerSwitch" checked={speakers} disabled={locked}
+              onChange={e => setSpeakers(e.target.checked)} label="Kişileri ayır"/>
+            <span className="separator" aria-hidden="true"/>
+            {langSelect}
+            <Select aria-label="Ses kaynağı" className={mic ? 'source withMic' : 'source'}
+              disabled={locked} allowDeselect={false} value={mic ? 'both' : 'system'}
+              onChange={v => setMic(v === 'both')} leftSection={mic ? <Mic size={17}/> : <Monitor size={17}/>}
+              rightSection={<ChevronDown size={14}/>} comboboxProps={{width:200,position:'bottom-end'}}
+              data={[{label:'Sistem sesi',value:'system'}, {label:'Sistem + mikrofon',value:'both'}]}/>
+          </div>
+        </> : <>
+          {doc && <button className="menuToggle" aria-label="Geçmişe dön" onClick={() => go('history')}><ArrowLeft size={18}/></button>}
+          <h1 className="truncate">{doc?.title || (old ? 'Geçmiş' : 'Ses dosyası')}</h1>
+          {doc && <Button ml="auto" variant="subtle" color="red" leftSection={<Trash2 size={16}/>} onClick={() => setDialog('delete')}>Sil</Button>}
+          {!old && <div className="preferences">{langSelect}{primary}</div>}
+        </>}
+      </header>
+      {(err || state.error) && <Alert color="red" icon={<AlertCircle size={18}/>} withCloseButton
+        onClose={() => {setErr('');update({...state,error:''})}}>{err || state.error}</Alert>}
+      {live && state.warning && <Alert color="yellow" icon={<AlertCircle size={18}/>}>{state.warning}</Alert>}
+
+      {view === 'file' && <div className="fileBox">
+        <button disabled={locked || !api} className="choose" onClick={choose}>
+          {file ? <FileAudio size={21}/> : <FileUp size={21}/>}
+          <span className="min-w-0">
+            <strong className="truncate block">{file?.name || 'Bir ses dosyası seçin'}</strong>
+            <small>{file ? (file.size/1048576).toFixed(2)+' MB · '+(working ? labels[state.status]+' '+time(state.seconds)+(state.total ? ' / '+time(state.total) : '') : 'Dosyayı değiştir') : 'MP3, WAV, M4A, FLAC, OGG, MP4'}</small>
+          </span>
+        </button>
+        {working && <Progress size="xs" animated={!state.total} value={state.total ? Math.min(100,state.seconds/state.total*100) : 100}/>}
       </div>}
-      {live&&state.warning&&<Alert color="yellow" icon={<AlertCircle size={18}/>}>{state.warning}</Alert>}
-      {old&&!doc?<div className="paper archive grow">
-        <TextInput placeholder="Başlığa göre ara" aria-label="Geçmişte ara" leftSection={<Search size={17}/>} value={search} onChange={e=>setSearch(e.target.value)}/>
-        {history.filter(i=>i.title.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))).map(i=><button key={i.id} className="hist flex items-center gap-4" onClick={()=>openDoc(i.id)}>{i.kind==='file'?<FileAudio size={20}/>:<AudioLines size={20}/>}<span className="grow truncate text-left">{i.title}</span><small>{date(i.date)}</small><small>{time(i.seconds)}</small></button>)}
-        {!history.some(i=>i.title.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr')))&&<div className="empty flex flex-col items-center justify-center h-4/5"><History size={36}/><strong>{search?'Eşleşen kayıt yok':'Henüz transkript yok'}</strong><p>Canlı toplantı başlatın veya bir dosya seçin.</p></div>}
-      </div>:<Transcript key={key||view} rows={doc?.rows||state.rows} live={live} busy={working} status={state.status}
-        onCopy={()=>run(async()=>message(await api.copy(key)?'Metin kopyalandı':'Panoya erişilemedi'))} onSave={f=>run(async()=>{if(await api.export(key,f))message('Dosya kaydedildi')})}/>}
-      {!old&&<footer className="flex justify-between items-center"><span className="flex gap-2 items-center"><ShieldCheck size={15}/>{save?'Metin geçmişe kaydedilir.':'Geçmişe kaydetme kapalı.'} Ses saklanmaz.</span><button onClick={()=>setDialog('help')}>Nasıl kullanılır?</button></footer>}
+
+      {old && !doc ? <section className="archive">
+        <TextInput placeholder="Başlığa göre ara" aria-label="Geçmişte ara" leftSection={<Search size={17}/>}
+          value={search} onChange={e => setSearch(e.target.value)}/>
+        {matches.map(i => <button key={i.id} className="hist" onClick={() => openDoc(i.id)}>
+          {i.kind === 'file' ? <FileAudio size={18}/> : <AudioLines size={18}/>}
+          <span className="grow truncate text-left">{i.title}</span><small>{date(i.date)}</small><small>{time(i.seconds)}</small>
+        </button>)}
+        {!matches.length && <div className="empty">{search ? 'Eşleşen kayıt yok' : 'Henüz transkript yok'}</div>}
+      </section> : <Transcript key={key || view} rows={doc?.rows || state.rows}
+        busy={working} status={state.status}
+        onCopy={() => run(async () => message(await api.copy(key) ? 'Metin kopyalandı' : 'Panoya erişilemedi'))}
+        onSave={f => run(async () => {if(await api.export(key,f))message('Dosya kaydedildi')})}/>}
     </main>
     <Modal opened={!!dialog} onClose={()=>setDialog('')} title={dialog==='settings'?'Ayarlar':dialog==='delete'?'Transkript silinsin mi?':'Duyum nasıl kullanılır?'} closeButtonProps={{'aria-label':'Kapat'}}>
       {dialog==='settings'?<div className="settings">

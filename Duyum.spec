@@ -18,4 +18,4 @@ app = BUNDLE(coll,name='Duyum.app',icon=str(work/'Duyum.icns'),bundle_identifier
     'NSMicrophoneUsageDescription':'Kendi sesinizi de toplantı metnine eklemek için mikrofon erişimi gerekir.',
     'NSAudioCaptureUsageDescription':'Toplantıdaki sesleri Mac üzerinde metne çevirmek için sistem sesi gerekir.',
     'NSScreenCaptureUsageDescription':'Yalnızca toplantı sesini almak için sistem sesi erişimi gerekir. Görüntü kaydedilmez.',
-    'CFBundleShortVersionString':'1.1.0','CFBundleVersion':'2','CFBundleDevelopmentRegion':'tr'})
+    'CFBundleShortVersionString':'1.2.0','CFBundleVersion':'3','CFBundleDevelopmentRegion':'tr'})

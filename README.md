@@ -6,19 +6,21 @@ Duyum, Apple Silicon işlemcili Mac’lerde toplantıları ve ses dosyalarını 
 
 macOS 15 veya üzeri yüklü Mac’inizde proje klasöründeki **Duyum.app** dosyasına çift tıklayın. Terminal veya tarayıcı gerekmez. Paket bu Mac için yerel olarak imzalandı. Başka Mac’lere dağıtım için Apple noter onayı alınmadı.
 
+Uygulama **Canlı toplantı** ekranında, sol menü kapalıyken açılır. Sol üstteki panel simgesiyle menüyü açıp kapatabilirsiniz. **Ses dosyası**, **Geçmiş**, **Nasıl kullanılır?** ve **Ayarlar** bu menüdedir.
+
 ## Toplantı
 
 1. Katılımcıların iznini alın. Zoom veya Google Meet’i açın.
 2. **Canlı toplantı** ekranında konuşma dilini seçin. Varsayılan dil Türkçe. **Sistem sesi** Mac’ten çalınan tüm sesleri kapsar. Diğer uygulamaların bildirimlerini ve müziği kapatın.
 3. Kendi sesinizi de istiyorsanız **Sistem + mikrofon** seçeneğini kullanın. Kulaklık yankıyı azaltır. Zoom veya Meet’te sessize almak Duyum’un mikrofonunu kapatmaz.
 4. **Başlat** düğmesine basın. İlk kullanımda macOS izin ister. Gerekirse Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı bölümünde Duyum’a izin verin. Mikrofon açıksa Mikrofon bölümünü de kontrol edin. Uygulamayı yeniden açmanız gerekebilir.
-5. Dinleniyor durumunu bekleyin. Konuşma devam ederken taslaklar güncellenir, duraklamada kesinleşir. **Durdur** düğmesine basın ve tamamlanmasını bekleyin. Kopyalama ve dışa aktarma kesinleşmiş satırları kullanır.
+5. Geçen süre sayacının başlamasını bekleyin. Konuşma devam ederken taslaklar güncellenir, duraklamada kesinleşir. **Durdur** düğmesine basın ve tamamlanmasını bekleyin. Metin alanının sağ altındaki **Kopyala** ve **Dışa aktar** düğmeleri kesinleşmiş satırları kullanır.
 
 ### Kişileri ayır
 
 **Kişileri ayır** her açılışta canlı toplantılar için açıktır. İsterseniz Başlat’a basmadan önce bu seçeneği kapatabilirsiniz. Sistem sesindeki konuşmacılar **Kişi 1** ile **Kişi 4** arasında etiketlenir. Mikrofon açıksa **Sen** etiketi ayrıca gösterilir. Numaralar yalnızca o oturum için geçerlidir. Duyum gerçek adları belirlemez. Normal dosya transkripsiyonu bu özelliği kullanmaz.
 
-Core ML ilk kullanımda modeli hazırlarken biraz bekleyebilirsiniz. Dinleniyor yazısını gördüğünüzde ses alımı başlar. Ayrıştırıcı yüklenemezse bir uyarı görünür ve transkripsiyon Sistem etiketiyle sürer. Duyum konuşmacıyı güvenle ayıramadığında satırda **Sistem** etiketi kalabilir. Çok kısa yanıtlar, üst üste konuşma, dörtten fazla uzak konuşmacı ve hoparlör yankısı yanlış etiketlere yol açabilir. Aynı anda konuşanlardan baskın olan kişi tercih edilir. Konuşmacı değişiminin doğrulanması metne kısa bir gecikme ekler.
+Core ML ilk kullanımda modeli hazırlarken biraz bekleyebilirsiniz. Ses alımı başladığında geçen süre sayacı ilerler. Ayrıştırıcı yüklenemezse bir uyarı görünür ve transkripsiyon Sistem etiketiyle sürer. Duyum konuşmacıyı güvenle ayıramadığında satırda **Sistem** etiketi kalabilir. Çok kısa yanıtlar, üst üste konuşma, dörtten fazla uzak konuşmacı ve hoparlör yankısı yanlış etiketlere yol açabilir. Aynı anda konuşanlardan baskın olan kişi tercih edilir. Konuşmacı değişiminin doğrulanması metne kısa bir gecikme ekler.
 
 Kopyala, TXT ve SRT çıktılarında kişi etiketleri korunur. Geçmişe kaydetme açıksa yalnızca kesinleşmiş metin, etiketler, zamanlar ve oturum bilgileri kaydedilir. Ses veya kişisel ses profili dosyası oluşturulmaz. Duyum toplantı bitince Swift yardımcı sürecini kapatır.
 
