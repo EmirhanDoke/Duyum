@@ -79,22 +79,14 @@ const strings = {
   download: ['İndir', 'Download'],
   installed: ['Yüklü', 'Installed'],
   notInstalled: ['Yüklü değil', 'Not installed'],
-  autoDownload: ['Başlattığınızda eksik model otomatik indirilir.', 'If missing, the model downloads when you start.'],
-  smallHint: ['TinyASR seçtiğiniz dil paketini kullanır. Otomatik dil algılama için MLX Whisper’ı seçin.', 'TinyASR uses the selected language pack. For automatic language detection, select MLX Whisper.'],
   engineError: ['Motor seçimi kaydedilemedi.', 'Could not save the engine selection.'],
   modelError: ['Model durumu okunamadı.', 'Could not check the model status.'],
   downloadError: ['Model indirilemedi. Bağlantınızı ve boş disk alanını kontrol edip tekrar deneyin.', 'Download failed. Check your connection and disk space, then retry.'],
   liveMode: ['Canlı transkripsiyon modu', 'Live transcription mode'],
   standard: ['Standart', 'Standard'],
   optimized: ['Optimize', 'Optimized'],
-  optimizedHint: ['Ses analizi ve metne çevirme paralel çalışır. Taslaklar daha sık güncellenir ve güç tüketimi artabilir.', 'Audio analysis and transcription run in parallel. Drafts update more often and may use more power.'],
-  standardHint: ['Ses analizi ve metne çevirme sırayla çalışır. Taslaklar yaklaşık 2 saniyede bir güncellenir.', 'Audio analysis and transcription run in sequence. Drafts update about every 2 seconds.'],
   stopFirst: ['Modu değiştirmek için oturumu durdurun.', 'Stop the session to change modes.'],
   autoSave: ['Geçmişe otomatik kaydet', 'Automatically save to history'],
-  saveHint: ['Tamamlanan metinleri yalnızca bu Mac’te tutar.', 'Keeps completed transcripts on this Mac only.'],
-  preferencesHint: ['Arayüz dili, motor, mod ve tema kaydedilir. Konuşma dili ve otomatik kayıt yalnızca bu oturum için geçerlidir.', 'Duyum remembers your interface language, engine, mode and theme. Spoken language and auto-save apply to this session only.'],
-  modelHint: ['Model Mac’inizde çalışır. İlk indirmeden sonra konuşmalar internet bağlantısı olmadan da işlenebilir.', 'The model runs on your Mac. After the first download, you can transcribe offline.'],
-  speakersHint: ['“Kişileri ayır” canlı toplantılarda ve dosyalarda en fazla dört konuşmacıyı etiketler. Metni seçtiğiniz motor üretir.', '“Label speakers” distinguishes up to four speakers in meetings and files. Your selected engine transcribes the speech.'],
   deleteHint: ['Bu metin Mac’inizdeki Duyum geçmişinden kalıcı olarak silinecek.', 'This will permanently remove the transcript from Duyum’s history on this Mac.'],
   dismiss: ['Vazgeç', 'Cancel'],
   meetingAudio: ['Toplantı sesi', 'Meeting audio'],
@@ -132,16 +124,10 @@ const speech = {
 if (document.documentElement.dataset.platform === 'windows') {
   Object.assign(strings, {
     allowAudio: ['Varsayılan ses aygıtı açılıyor.', 'Opening the default audio device.'],
-    smallHint: ['TinyASR seçtiğiniz dil paketini kullanır. Otomatik dil algılama için whisper.cpp’yi seçin.', 'TinyASR uses the selected language pack. For automatic language detection, select whisper.cpp.'],
-    saveHint: ['Tamamlanan metinleri yalnızca bu bilgisayarda tutar.', 'Keeps completed transcripts on this PC only.'],
-    modelHint: ['Model bilgisayarınızda çalışır. İlk indirmeden sonra çevrimdışı kullanabilirsiniz.', 'Models run on your PC. You can transcribe offline after the first download.'],
     deleteHint: ['Bu metin Duyum geçmişinden kalıcı olarak silinecek.', 'This will permanently remove the transcript from Duyum’s history.'],
     permissions: ['Windows ses ayarları', 'Windows audio settings'],
     permissionsHelp: ['Toplantı uygulamasında Windows’un varsayılan çıkışını seçin. Mikrofon için Ayarlar → Gizlilik ve güvenlik → Mikrofon bölümünden masaüstü uygulamalarına izin verin.', 'Use the Windows default output in your meeting app. For the microphone, allow desktop apps under Settings → Privacy & security → Microphone.'],
   })
-  strings.speakersHint = strings.speakersHint.map((text, i) => text + (i
-    ? ' First use downloads about 492 MB.'
-    : ' İlk kullanımda yaklaşık 492 MB indirilir.'))
   status.permission = ['Ses aygıtı açılıyor', 'Opening audio device']
   status.speakers = ['Kişi ayrımı hazırlanıyor · İlk kullanımda 492 MB indirilir', 'Preparing speaker labels · 492 MB on first use']
 }

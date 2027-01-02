@@ -54,7 +54,7 @@ Mac’te sonuç `OK` olmalıdır. Windows’ta `Hash` değerini `.exe.sha256` do
 
 ### İlk kullanımdan önce
 
-1. **Ayarlar → Konuşma tanıma motoru** bölümünde [bir model seçin](#modeller). Türkçe için küçük bir indirmeyle başlamak istiyorsanız **TinyASR**’ı ve konuşma dili olarak **Türkçe**’yi seçin.
+1. **Ayarlar → Konuşma tanıma motoru** bölümünde [bir model seçin](#modeller). Her iki platformda da varsayılan motor **TinyASR**’dır. Konuşma dilini seçin.
 2. **İndir**’e basın. Bu adımı atlarsanız **Başlat** veya **Metne çevir** eksik modeli indirir. İndirme sırasında canlı ses alınmaz.
 3. Windows’ta **Kişileri ayır** seçeneğini çevrimdışı kullanacaksanız internet bağlantınız varken bir deneme yapın. İlk kullanımda konuşmacı modeli de indirilir.
 
@@ -130,8 +130,8 @@ Türkçe bir kayıt için daha az bellek kullanmak istiyorsanız **TinyASR** ile
 
 | Motor | Platform | İlk indirme | Dil seçimi |
 | --- | --- | ---: | --- |
-| TinyASR · Türkçe TR-AZ paketi ve yardımcı model | macOS ve Windows (Windows’ta varsayılan) | 33,3 MB | Elle |
-| MLX Whisper · Large v3 Turbo | macOS (varsayılan) | 1,61 GB | Otomatik veya elle |
+| TinyASR · Türkçe TR-AZ paketi ve yardımcı model | macOS ve Windows (varsayılan) | 33,3 MB | Elle |
+| MLX Whisper · Large v3 Turbo | macOS | 1,61 GB | Otomatik veya elle |
 | whisper.cpp · Large v3 Turbo Q5_0 | Windows | 574 MB | Otomatik veya elle |
 
 #### Türkçe ses dosyasında hız, bellek ve doğruluk karşılaştırması

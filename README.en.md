@@ -57,8 +57,8 @@ Use **Export** to save a **PDF** for sharing, an editable **RTF**, a plain **TXT
 
 | Engine | Platform | Initial download | Language selection |
 | --- | --- | ---: | --- |
-| TinyASR | macOS and Windows (Windows default) | 33.3 MB for Turkish | Manual |
-| MLX Whisper Large v3 Turbo | macOS default | 1.61 GB | Automatic or manual |
+| TinyASR | macOS and Windows (default) | 33.3 MB for Turkish | Manual |
+| MLX Whisper Large v3 Turbo | macOS | 1.61 GB | Automatic or manual |
 | whisper.cpp Large v3 Turbo Q5_0 | Windows | 574 MB | Automatic or manual |
 
 Duyum offers manual selection for Turkish, English, German, French, Spanish, Italian, Russian, Arabic, Dutch, Japanese and Chinese. The same engine handles live speech and files.

@@ -17,7 +17,9 @@ class RecognitionTests(unittest.TestCase):
         self.api = app.Bridge(self.folder)
 
     def test_switch_persists_without_downloading(self):
-        self.assertEqual(self.api._engine, app.DEFAULT_ENGINE)
+        self.assertEqual(self.api._engine, 'tinyasr')
+        self.api.set_engine('whisper')
+        self.assertEqual(app.Bridge(self.folder)._engine, 'whisper')
         with patch.object(engine, 'release_whisper') as release, patch.object(engine, 'download_model') as download:
             self.api.set_engine('tinyasr')
             release.assert_called_once()
@@ -29,7 +31,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertRaises(ValueError, self.api.model_info, '../invalid')
         self.assertEqual(set(tiny_asr.PACKS), set(app.LANGS) - {'auto'})
         (self.folder / '.engine').write_bytes(b'\xff')
-        self.assertEqual(app.Bridge(self.folder)._engine, app.DEFAULT_ENGINE)
+        self.assertEqual(app.Bridge(self.folder)._engine, 'tinyasr')
 
     def test_language_pack_status(self):
         self.api.set_engine('tinyasr')
@@ -61,7 +63,6 @@ class RecognitionTests(unittest.TestCase):
         self.api.set_engine('whisper')
 
     def test_auto_download_and_cleanup(self):
-        self.api.set_engine('tinyasr')
         self.api._file = self.folder / 'recording.wav'
         self.api._file.touch()
         calls = []

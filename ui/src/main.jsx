@@ -202,7 +202,7 @@ function App({mode, setMode, setLanguage}){
   const [speakers,setSpeakers]=useState(!windows)
   const [fileSpeakers,setFileSpeakers]=useState(false)
   const [liveMode,setLiveMode]=useState(document.documentElement.dataset.liveMode || 'optimized')
-  const [engine,setEngine]=useState(document.documentElement.dataset.engine || 'whisper')
+  const [engine,setEngine]=useState(document.documentElement.dataset.engine || 'tinyasr')
   const [model,setModel]=useState(null)
   const [downloading,setDownloading]=useState(false)
   const [modelError,setModelError]=useState('')
@@ -442,7 +442,7 @@ function App({mode, setMode, setLanguage}){
         onSave={f => run(async () => {if(await api.export(key,f,omitTime))message(t.saved)})}>{appearance}</Transcript>}
     </main>
     <Modal opened={!!dialog} onClose={()=>setDialog('')} title={dialog==='settings'?t.settings:dialog==='delete'?t.confirmDelete:t.helpTitle} closeButtonProps={{'aria-label':t.close}}>
-      {dialog==='settings'?<div className="settings">
+      {dialog==='settings'?<div className="settings preferencesForm">
         <b>{t.interfaceLanguage}</b>
         <SegmentedControl aria-label={t.interfaceLanguage} fullWidth disabled={!api || pending}
           value={t.language} onChange={changeLanguage}
@@ -450,11 +450,11 @@ function App({mode, setMode, setLanguage}){
         <b>{t.recognition}</b>
         <SegmentedControl aria-label={t.recognition} fullWidth disabled={!api || locked}
           value={engine} onChange={changeEngine} data={[
-            {value:'whisper',label:whisperName}, {value:'tinyasr',label:'TinyASR'}]}/>
+            {value:'tinyasr',label:'TinyASR'}, {value:'whisper',label:whisperName}]}/>
         <div className="flex justify-between items-center gap-4"><b>{t.speechLanguage}</b>{langSelect}</div>
         <div className="modelPanel" role="status">
           <div>
-            <b>{engine === 'tinyasr' ? 'TinyASR' : whisperName}{model && ' · ' + model.name}</b>
+            {model && <b>{model.name}</b>}
             <small>{downloading || state.status === 'downloading' ? t.status.downloading + '…'
               : !model ? '…' : model.ready ? t.installed
               : t.notInstalled + ' · ' + downloadSize(model.size, t.locale)}</small>
@@ -465,23 +465,16 @@ function App({mode, setMode, setLanguage}){
                 onClick={downloadModel}>{t.download}</Button>}
         </div>
         {modelError && <Alert color="red">{t[modelError]}</Alert>}
-        <p>{engine === 'tinyasr' && t.smallHint + ' '}{model && !model.ready ? t.autoDownload : t.modelHint}</p>
         <b>{t.liveMode}</b>
         <SegmentedControl aria-label={t.liveMode} fullWidth disabled={!api || locked}
           value={liveMode} onChange={changeLiveMode}
           data={[{value:'standard',label:t.standard},{value:'optimized',label:t.optimized}]}/>
-        <p>{liveMode==='optimized'
-          ? t.optimizedHint
-          : t.standardHint}
-          {working && ' ' + t.stopFirst}</p>
+        {working && <p>{t.stopFirst}</p>}
         {modeError && <Alert color="red">{modeError}</Alert>}
         <b>{t.appearance}</b>
         <SegmentedControl aria-label={t.theme} fullWidth value={mode} onChange={changeMode}
           data={modes.map(({value,label}) => ({value,label}))}/>
-        <Switch checked={save} disabled={locked} onChange={e=>setSave(e.target.checked)} label={t.autoSave} description={t.saveHint}/>
-        <p>{t.preferencesHint}</p>
-        <hr/>
-        <b>{windows ? 'ONNX Runtime' : 'FluidAudio'} · Sortformer v2.1</b><p>{t.speakersHint}</p>
+        <Switch checked={save} disabled={locked} onChange={e=>setSave(e.target.checked)} label={t.autoSave}/>
       </div>:dialog==='delete'?<><p>{t.deleteHint}</p><div className="flex justify-end gap-2 mt-6"><Button variant="default" onClick={()=>setDialog('')}>{t.dismiss}</Button><Button color="red" onClick={()=>run(async()=>{await api.remove(key);await refresh(api);setDialog('');go('history')})}>{t.delete}</Button></div></>:<div className="settings">
         <b>{t.meetingAudio}</b><p>{t.meetingHelp}</p>
         <b>{t.permissions}</b><p>{t.permissionsHelp}</p>

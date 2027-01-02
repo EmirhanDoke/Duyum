@@ -33,6 +33,7 @@ if __name__ == '__main__':
         print('Mode', mode, flush=True)
         with TemporaryDirectory() as folder, patch.object(app.audio,'live_audio',audio_stream):
             api=app.Bridge(Path(folder))
+            api.set_engine('whisper')
             if mode == 'standard':
                 api.set_live_mode(mode)
             # Measure at the actual clear. Thread teardown can cache a few scalar
@@ -58,7 +59,7 @@ if __name__ == '__main__':
             print(app.render(state['rows'],'txt'),flush=True)
             assert [r['src'] for r in state['rows']]==['Kişi 1','Kişi 2','Kişi 1','Sen']
             saved, = api.history()
-            files = {saved['id']+'.json'}
+            files = {saved['id']+'.json', '.engine'}
             if mode == 'standard':
                 files.add('.live-mode')
             assert {p.name for p in Path(folder).iterdir()} == files

@@ -132,10 +132,14 @@ aside { flex:none; width:218px; border-right:1px solid var(--line) }
 .settings p { font-size:13px; line-height:1.65 }
 .modelPanel { display:flex; gap:8px; align-items:center; justify-content:space-between; background:var(--canvas); border:1px solid var(--line); border-radius:12px; padding:12px 14px }
 .modelPanel b { font-weight:580; font-size:13px }
-.modelPanel small { display:block; margin-top:3px; font-size:12px }
+.modelPanel > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px }
+.modelPanel small { font-size:12px }
 .modelPanel > svg { color:var(--me) }
 .modelPanel button { flex-shrink:0 }
-.settings hr { width:100%; border:0; border-top:1px solid var(--line) }
+.preferencesForm { gap:10px }
+.preferencesForm > b { font-weight:600; margin-top:6px }
+.preferencesForm > b:first-child { margin-top:0 }
+.preferencesForm > .mantine-Switch-root { margin-top:8px }
 
 @media(max-width:1120px) {
   .toolbar { gap:10px; min-height:76px }

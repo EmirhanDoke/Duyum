@@ -24,12 +24,12 @@ class ModeTests(unittest.TestCase):
     def test_release_cache_on_exit_and_failure(self):
         mx = Mock()
         with patch.dict('sys.modules', {'mlx.core': mx}), patch.object(engine, 'load_engine'):
-            with engine.inference_session():
+            with engine.inference_session('whisper'):
                 mx.clear_cache.assert_not_called()
             mx.clear_cache.assert_called_once()
             mx.clear_cache.reset_mock()
             with self.assertRaisesRegex(RuntimeError, 'decode'):
-                with engine.inference_session():
+                with engine.inference_session('whisper'):
                     raise RuntimeError('decode')
             mx.clear_cache.assert_called_once()
 
